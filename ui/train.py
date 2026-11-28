@@ -20,6 +20,10 @@ DRINK_EMOJI = ITEM_METADATA["drinks"]["emoji"]
 VOUCHER_NAME = ITEM_METADATA["vouchers"]["name"]
 VOUCHER_EMOJI = ITEM_METADATA["vouchers"]["emoji"]
 
+
+async def _keep_value(value):
+    return value
+
 class TrainScreenView(BaseCardRosterView):
     def __init__(self, user_id: int, user_cards: list[dict], inventory, selected_card_id: str | None = None):
         super().__init__(user_id, user_cards, selected_card_id)
@@ -66,7 +70,7 @@ class TrainScreenView(BaseCardRosterView):
             embed.add_field(name="📈 Max Level Reached", value="This player is already at maximum level!", inline=False)
 
         # 2. Resonance & Crafting Info Section
-        res_drink_cost = COSTS.get(rarity, 1)
+        res_drink_cost = COSTS[rarity]
 
         if current_res < MAX_RES:
             res_line = f"• +1 Resonance: {DRINK_EMOJI} **{res_drink_cost}**"
@@ -104,17 +108,10 @@ class TrainScreenView(BaseCardRosterView):
                                      custom_placeholder="Select a player to train...", row=1))
 
         # Row 2: Level Actions
-        btn_1 = discord.ui.Button(label="+1 Lv", style=discord.ButtonStyle.primary, row=2)
-        btn_5 = discord.ui.Button(label="+5 Lv", style=discord.ButtonStyle.primary, row=2)
-        btn_10 = discord.ui.Button(label="+10 Lv", style=discord.ButtonStyle.primary, row=2)
-        btn_max = discord.ui.Button(label="Train MAX", style=discord.ButtonStyle.success, row=2)
-
-        disable_train = is_max_level
-
-        btn_1.disabled = disable_train
-        btn_5.disabled = disable_train
-        btn_10.disabled = disable_train
-        btn_max.disabled = disable_train
+        btn_1 = discord.ui.Button(label="+1 Lv", style=discord.ButtonStyle.primary, row=2, disabled=is_max_level)
+        btn_5 = discord.ui.Button(label="+5 Lv", style=discord.ButtonStyle.primary, row=2, disabled=is_max_level)
+        btn_10 = discord.ui.Button(label="+10 Lv", style=discord.ButtonStyle.primary, row=2, disabled=is_max_level)
+        btn_max = discord.ui.Button(label="Train MAX", style=discord.ButtonStyle.success, row=2, disabled=is_max_level)
 
         btn_1.callback = lambda i: self._handle_train(i, levels=1)
         btn_5.callback = lambda i: self._handle_train(i, levels=5)
@@ -158,16 +155,10 @@ class TrainScreenView(BaseCardRosterView):
         refresh_cards: bool = False,
         refresh_inventory: bool = False,
     ):
-        async def _noop(value):
-            return value
-
-        cards, inventory = await asyncio.gather(
-            get_user_cards(self.user_id) if refresh_cards else _noop(self.user_cards),
-            get_inventory(self.user_id) if refresh_inventory else _noop(self.inventory),
+        self.user_cards, self.inventory = await asyncio.gather(
+            get_user_cards(self.user_id) if refresh_cards else _keep_value(self.user_cards),
+            get_inventory(self.user_id) if refresh_inventory else _keep_value(self.inventory),
         )
-
-        self.user_cards = cards
-        self.inventory = inventory
 
         self._setup_components()
         content, embed, attachments = await self._get_screen_payload()

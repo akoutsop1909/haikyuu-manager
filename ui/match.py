@@ -28,6 +28,9 @@ VOUCHER_EMOJI = ITEM_METADATA["vouchers"]["emoji"]
 PASS_EMOJI = ITEM_METADATA["pass"]["emoji"]
 
 
+async def _keep_value(value):
+    return value
+
 class DifficultySelectMenu(discord.ui.Select):
     def __init__(self, current_difficulty: str):
         difficulties = [
@@ -69,6 +72,9 @@ class MatchScreenView(BaseCardRosterView):
                  inventory=None):
         super().__init__(user_id, user_cards, selected_card_id)
         self._render_boosted_stats: dict | None = None
+        self._unpacked_opponent: tuple[dict, list[dict], dict] | None = None
+        self._opponent_team_context: dict | None = None
+        self._set_opponent(initial_opponent or {})
         self.selected_lineup_index = 1
         self.lineups = lineups or {}
         self.state = "opponent_select"
@@ -114,10 +120,10 @@ class MatchScreenView(BaseCardRosterView):
             diff_emoji = DIFFICULTY_EMOJIS[self.selected_difficulty]
 
             # 1. Unpack opponent team using your generator helper
-            lineup, cards_list, slot_to_id = unpack_opponent_team(self.current_opponent)
+            lineup, cards_list, slot_to_id = self._get_unpacked_opponent()
 
             # 2. Extract active bonuses via calculate_team_context
-            ctx = calculate_team_context(slot_to_id, cards_list)
+            ctx = self._get_opponent_team_context()
 
             # 3. Format clean team info values
             synergy_val = f"{ctx['active_synergy_school']}" if ctx['active_synergy_school'] else "None"
@@ -216,7 +222,6 @@ class MatchScreenView(BaseCardRosterView):
 
         else:
             # State 3: Lineup Selection & Card Preview (Default Fallthrough)
-            card_lookup = {c["id"]: c for c in self.user_cards}
             filtered_cards = self.get_filtered_cards()
             target_card = self._get_target_card(filtered_cards)
 
@@ -224,23 +229,21 @@ class MatchScreenView(BaseCardRosterView):
                 return None
 
             team_data = self.lineups.get(self.selected_lineup_index, {})
+
             boosted_stats_map = (
                 self._render_boosted_stats
                 if self._render_boosted_stats is not None
                 else apply_lineup_boosts(team_data, self.user_cards)
             )
-            target_slot = next((slot for slot, cid in team_data.items() if cid == target_card["id"]), None)
-            card_stats = boosted_stats_map.get(
-                target_slot, target_card.get("scaled_stats", target_card.get("base_stats", {}))
-            )
 
-            active_lineup_card_ids = {
-                team_data.get(slot) for slot in STARTING_SLOTS
-                if team_data.get(slot) in card_lookup
-            }
+            target_slot = next((slot for slot, cid in team_data.items() if cid == target_card["id"]), None)
+            card_stats = boosted_stats_map.get(target_slot, target_card.get("scaled_stats"))
+            valid_card_ids = {c["id"] for c in self.user_cards}
+            active_lineup_card_ids = {cid for slot in STARTING_SLOTS if (cid := team_data.get(slot)) in valid_card_ids}
 
             embed = create_card_embed(target_card, extra_stats=card_stats, show_quote=False)
             add_card_metadata_fields(embed, target_card, active_lineup_card_ids=active_lineup_card_ids)
+
             return embed
 
         embed.color = discord.Color.from_rgb(217, 56, 58)
@@ -306,7 +309,7 @@ class MatchScreenView(BaseCardRosterView):
             btn_play_again = discord.ui.Button(label="Play Again", style=discord.ButtonStyle.success, emoji="⚔️", row=0)
             btn_play_again.callback = self._handle_play_again
 
-            btn_back_menu = discord.ui.Button(label="Back to Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
+            btn_back_menu = discord.ui.Button(label="Back to Main Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
             btn_back_menu.callback = self._handle_back
 
             self.add_item(btn_play_again)
@@ -320,18 +323,14 @@ class MatchScreenView(BaseCardRosterView):
     ):
         need_opponent_fetch = opponent is None and (refresh_opponent or not self.current_opponent)
 
-        async def _noop(value):
-            return value
-
-        inventory, fetched_opponent = await asyncio.gather(
+        self.inventory, fetched_opponent = await asyncio.gather(
             get_inventory(self.user_id),
             get_or_create_opponent(self.user_id, self.selected_difficulty)
             if need_opponent_fetch
-            else _noop(self.current_opponent),
+            else _keep_value(opponent if opponent is not None else self.current_opponent),
         )
-
-        self.inventory = inventory
-        self.current_opponent = opponent if opponent is not None else fetched_opponent
+        if fetched_opponent is not self.current_opponent:
+            self._set_opponent(fetched_opponent)
 
         self._setup_components()
         content, embed, attachments = await self._get_screen_payload()
@@ -366,23 +365,12 @@ class MatchScreenView(BaseCardRosterView):
         await redeem_voucher(self.user_id)
         await self.update_screen(interaction)
 
-    async def _handle_play_again(self, interaction: discord.Interaction):
-        await lock_view_ui(self, interaction)
-        res = self.latest_match_result or {}
-        did_win = res.get("user_score", 0) > res.get("opponent_score", 0)
-
-        self.state = "opponent_select"
-        new_opponent = None
-        if did_win:
-            new_opponent = await get_or_create_opponent(self.user_id, self.selected_difficulty, force_regenerate=True)
-        await self.update_screen(interaction, refresh_opponent=not did_win, opponent=new_opponent)
-
     async def play_callback(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
         team_data = self.lineups.get(self.selected_lineup_index, {})
 
         # 1. Unpack the computer-generated opponent data into lineup slots and card lists
-        opp_lineup, opp_cards_list, opp_slot_to_id = unpack_opponent_team(self.current_opponent)
+        _, opp_cards_list, opp_slot_to_id = self._get_unpacked_opponent()
 
         # 2. Calculate stats and apply debuffs using the newly unpacked opponent format
         user_stats, opponent_stats = prepare_match_matchup(
@@ -404,14 +392,42 @@ class MatchScreenView(BaseCardRosterView):
         self.selected_card_id = None
         await self.update_screen(interaction)
 
+    async def _handle_play_again(self, interaction: discord.Interaction):
+        await lock_view_ui(self, interaction)
+        res = self.latest_match_result
+        did_win = res["user_score"] > res["opponent_score"]
+
+        self.state = "opponent_select"
+        new_opponent = None
+        if did_win:
+            new_opponent = await get_or_create_opponent(self.user_id, self.selected_difficulty, force_regenerate=True)
+        await self.update_screen(interaction, refresh_opponent=not did_win, opponent=new_opponent)
+
     @staticmethod
     def _format_reward_line(rew: dict, prefix: str = "", sep: str = "\u00a0\u00a0\u00a0") -> str:
         parts = [
-            f"+{rew.get('scout_coins', 0):,} {COIN_EMOJI}",
-            f"+{rew.get('practice_balls', 0):,} {BALL_EMOJI}",
-            f"+{rew.get('voucher_scraps', 0):,} {SCRAP_EMOJI}",
+            f"+{rew['scout_coins']:,} {COIN_EMOJI}",
+            f"+{rew['practice_balls']:,} {BALL_EMOJI}",
+            f"+{rew['voucher_scraps']:,} {SCRAP_EMOJI}",
         ]
         return f"{prefix}{sep.join(parts)}"
+
+    def _set_opponent(self, opponent_data: dict | None):
+        self.current_opponent = opponent_data or {}
+        lineup, cards_list, slot_to_id = unpack_opponent_team(self.current_opponent)
+        self._unpacked_opponent = (lineup, cards_list, slot_to_id)
+        self._opponent_team_context = calculate_team_context(slot_to_id, cards_list) if cards_list else None
+
+    def _get_unpacked_opponent(self) -> tuple[dict, list[dict], dict]:
+        if self._unpacked_opponent is None:
+            self._unpacked_opponent = unpack_opponent_team(self.current_opponent)
+        return self._unpacked_opponent
+
+    def _get_opponent_team_context(self) -> dict:
+        if self._opponent_team_context is None:
+            _, cards_list, slot_to_id = self._get_unpacked_opponent()
+            self._opponent_team_context = calculate_team_context(slot_to_id, cards_list)
+        return self._opponent_team_context
 
     async def _get_screen_payload(self) -> tuple[str | None, discord.Embed | None, list[discord.File]]:
         needs_lineup_boosts = self.state == "lineup_select"

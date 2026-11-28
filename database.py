@@ -333,7 +333,6 @@ async def claim_daily(user_id: int) -> DailyClaim:
             if can_claim:
                 scout_coins = DAILY_REWARD["scout_coins"]
                 practice_balls = DAILY_REWARD["practice_balls"]
-
                 total_logins += 1
                 claimed = True
 
@@ -344,14 +343,15 @@ async def claim_daily(user_id: int) -> DailyClaim:
                         practice_balls = practice_balls + $2,
                         match_passes = $3,
                         match_refreshes = $4,
-                        total_logins = total_logins + 1,
+                        total_logins = $5,
                         last_daily_claim = NOW()
-                     WHERE user_id = $5
+                    WHERE user_id = $6
                 """,
                 scout_coins,
                 practice_balls,
                 DAILY_REWARD["match_passes_cap"],
                 DAILY_REWARD["match_refreshes_cap"],
+                total_logins,
                 user_id)
 
     return DailyClaim(

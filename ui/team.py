@@ -28,7 +28,7 @@ class LineupRenameModal(discord.ui.Modal, title="Rename Lineup"):
         self.lineup_index = lineup_index
 
     async def on_submit(self, interaction: discord.Interaction):
-        new_name = self.lineup_name.value
+        new_name = self.lineup_name.value.strip()
 
         # Check for profanity
         if profanity.contains_profanity(new_name):
@@ -38,9 +38,9 @@ class LineupRenameModal(discord.ui.Modal, title="Rename Lineup"):
             )
             return
 
-        # Write to DB and immediately edit the original message in one atomic step
-        await update_lineup_name(interaction.user.id, self.lineup_index, new_name)
-        await self.parent_view.update_screen(interaction, refresh_cards=False, refresh_lineups=True)
+        # Persist the new lineup name and refresh the screen
+        await update_lineup_name(self.parent_view.user_id, self.lineup_index, new_name)
+        await self.parent_view.update_screen(interaction, refresh_lineups=True)
 
 
 class TeamScreenView(BaseCardRosterView):
@@ -71,8 +71,7 @@ class TeamScreenView(BaseCardRosterView):
         return content
 
     async def build_embed(self) -> discord.Embed:
-        filtered_cards = self.get_filtered_cards()
-        target_card = self._get_target_card(filtered_cards)
+        target_card = self._get_target_card()
 
         scaled_stats = target_card.get("scaled_stats", target_card.get("base_stats", {}))
         embed = create_card_embed(target_card, extra_stats=scaled_stats, show_quote=False)
@@ -101,6 +100,7 @@ class TeamScreenView(BaseCardRosterView):
     def _setup_components(self):
         filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
         lineup_names_map = {i: data.get("lineup_name", DEFAULT_LINEUP_NAME.format(i)) for i, data in self.lineups.items()}
+        team_data = self.lineups.get(self.selected_lineup_index, {})
 
         # Row 0: Lineup Selector
         self.add_item(LineupSelectMenu(self.selected_lineup_index, lineup_names_map))
@@ -126,7 +126,6 @@ class TeamScreenView(BaseCardRosterView):
 
             else:
                 # Check if the current lineup is completely empty
-                team_data = self.lineups.get(self.selected_lineup_index, {})
                 is_lineup_empty = all(not team_data.get(k) for k in ALL_SLOTS)
 
                 # Row 3: Main Screen Buttons (Edit, Rename, Clear)
@@ -193,7 +192,6 @@ class TeamScreenView(BaseCardRosterView):
                 self.add_item(btn_slot)
 
             # Check if a pinch server is assigned in the current lineup team_data
-            team_data = self.lineups.get(self.selected_lineup_index, {})
             has_pinch_server = bool(team_data.get("pinch_server"))
 
             # Check if the selected card is a Libero (Liberos cannot serve)
@@ -240,7 +238,7 @@ class TeamScreenView(BaseCardRosterView):
 
     async def _handle_remove_pinch(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
-        await remove_pinch(interaction.user.id, self.selected_lineup_index)
+        await remove_pinch(self.user_id, self.selected_lineup_index)
         await self.update_screen(interaction, refresh_lineups=True)
 
     async def _handle_rename_lineup(self, interaction: discord.Interaction):
@@ -254,7 +252,7 @@ class TeamScreenView(BaseCardRosterView):
 
     async def _confirm_clear_action(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
-        await clear_lineup(interaction.user.id, self.selected_lineup_index)
+        await clear_lineup(self.user_id, self.selected_lineup_index)
         self.is_clearing_confirmation = False
         await self.update_screen(interaction, refresh_lineups=True)
 
@@ -267,14 +265,13 @@ class TeamScreenView(BaseCardRosterView):
         """Helper factory to generate callbacks for any position/slot button."""
         async def callback(interaction: discord.Interaction):
             await lock_view_ui(self, interaction)
-            await add_to_lineup(interaction.user.id, self.selected_lineup_index, slot_name, self.selected_card_id)
-            self.is_slot_selection_mode = True
+            await add_to_lineup(self.user_id, self.selected_lineup_index, slot_name, self.selected_card_id)
             await self.update_screen(interaction, refresh_lineups=True)
 
         return callback
 
     @staticmethod
-    def _check_card_availability(card: dict | None) -> tuple[bool, bool, datetime | None]:
+    def _check_card_availability(card: dict) -> tuple[bool, bool, datetime | None]:
         """Checks if a card is currently on a trip or exhausted."""
         now = datetime.now(timezone.utc)
         is_on_trip = card["is_on_trip"]

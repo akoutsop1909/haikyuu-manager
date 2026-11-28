@@ -464,7 +464,7 @@ class BaseCardRosterView(discord.ui.View):
         from ui.gacha import UserHomeView
 
         await lock_view_ui(self, interaction)
-        home_view = UserHomeView(self.user_id)
+        home_view = UserHomeView(self.user_id, check_registration=False)
         embed = await home_view.build_embed(interaction)
         await interaction.edit_original_response(content=None, embed=embed, view=home_view, attachments=[])
 

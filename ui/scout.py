@@ -9,6 +9,10 @@ from database import get_inventory, perform_scout
 COST_PER_PULL = SCOUT_CONFIG["cost_per_pull"]
 WEIGHTS = SCOUT_CONFIG["rarity_weights"]
 TOTAL_WEIGHT = sum(WEIGHTS.values())
+RATES_STR = " • ".join(
+    f"{rarity}: {weight / TOTAL_WEIGHT * 100:.0f}%"
+    for rarity, weight in WEIGHTS.items()
+)
 
 COIN_NAME = ITEM_METADATA["coins"]["name"]
 COIN_EMOJI = ITEM_METADATA["coins"]["emoji"]
@@ -116,16 +120,13 @@ class ScoutScreenView(discord.ui.View):
         else:
             # State 3: Default Main Scout Menu Content
             cost_10x = COST_PER_PULL * 10
-            rates_str = " • ".join(
-                [f"{rarity}: {weight / TOTAL_WEIGHT * 100:.0f}%" for rarity, weight in WEIGHTS.items()]
-            )
-
             title = "🔍 Player Scouting"
+
             description = (
                 "Scout elite players across schools to build your dream lineup!\n\n"
                 f"• Scout x1: {COIN_EMOJI} **{COST_PER_PULL:,}**\n"
                 f"• Scout x10: {COIN_EMOJI} **{cost_10x:,}**\n\n"
-                f"📊 **Drop Rates:** {rates_str}"
+                f"📊 **Drop Rates:** {RATES_STR}"
             )
             balance_val = current_balance
 
@@ -167,26 +168,24 @@ class ScoutScreenView(discord.ui.View):
     async def _handle_back(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
         from ui.gacha import UserHomeView
-        home_view = UserHomeView(self.user_id)
+        home_view = UserHomeView(self.user_id, check_registration=False)
         embed = await home_view.build_embed(interaction)
         await interaction.edit_original_response(content=None, embed=embed, view=home_view, attachments=[])
 
     async def _handle_scout(self, interaction: discord.Interaction, count: int):
-        await lock_view_ui(self, interaction)
-
         cost = count * COST_PER_PULL
-        inventory = await get_inventory(self.user_id)
+        current_coins = self.inventory.scout_coins
         self.selected_card_data = None
 
-        if inventory.scout_coins < cost:
+        if current_coins < cost:
+            await lock_view_ui(self, interaction)
             self.state = "failed"
             self.failed_cost = cost
-            self.failed_balance = inventory.scout_coins
-            self.inventory = inventory
+            self.failed_balance = current_coins
             await self.update_screen(interaction)
             return
 
-        self.state = "scout"
+        await lock_view_ui(self, interaction)
         pulled_cards = await perform_scout(self.user_id, count)
 
         if not pulled_cards:
@@ -198,6 +197,7 @@ class ScoutScreenView(discord.ui.View):
 
         self.pulled_cards = None if count == 1 else pulled_cards
         self.selected_card_data = pulled_cards[0] if count == 1 else None
+        self.state = "inspect" if count == 1 else "results"
         self.inventory = await get_inventory(self.user_id)
         await self.update_screen(interaction)
 
@@ -215,7 +215,7 @@ class ScoutScreenView(discord.ui.View):
                 inline=False,
             )
         elif status == "OVERFLOW":
-            count = card_data.get("vouchers", 1)
+            count = card_data.get("drink_vouchers", 1)
             embed.add_field(
                 name="Status",
                 value=f"{VOUCHER_EMOJI} Max Resonance (+{count} {VOUCHER_NAME})",

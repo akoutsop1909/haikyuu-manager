@@ -10,9 +10,10 @@ COIN_EMOJI = ITEM_METADATA["coins"]["emoji"]
 BALL_EMOJI = ITEM_METADATA["balls"]["emoji"]
 
 class UserHomeView(discord.ui.View):
-    def __init__(self, user_id: int):
+    def __init__(self, user_id: int, check_registration: bool = True):
         super().__init__(timeout=180)
         self.user_id = user_id
+        self.check_registration = check_registration
 
     @classmethod
     async def send_menu(cls, interaction: discord.Interaction):
@@ -21,7 +22,7 @@ class UserHomeView(discord.ui.View):
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     async def build_embed(self, interaction: discord.Interaction) -> discord.Embed:
-        is_new_user = await register_user(self.user_id)
+        is_new_user = await register_user(self.user_id) if self.check_registration else False
 
         daily, birthday = await asyncio.gather(
             claim_daily(self.user_id),
@@ -139,7 +140,8 @@ class UserHomeView(discord.ui.View):
 
     @discord.ui.button(label="TOTC", style=discord.ButtonStyle.success, emoji="👑", row=1)
     async def totc_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_message("Top of the Court view coming soon!", ephemeral=True)
+        from ui.totc import TotcScreenView
+        await self._navigate_to_screen(interaction, TotcScreenView.create)
 
     @discord.ui.button(label="Tourneys", style=discord.ButtonStyle.success, emoji="🏆", row=1)
     async def tourneys_button(self, interaction: discord.Interaction, _button: discord.ui.Button):

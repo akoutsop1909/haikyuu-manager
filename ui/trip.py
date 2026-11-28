@@ -67,6 +67,7 @@ class TripScreenView(BaseCardRosterView):
         super().__init__(user_id, user_cards, selected_card_id)
         self._render_filtered_cards: list[dict] | None = None
         self._render_rewards = None
+        self._render_squad_info: dict | None = None
         self.all_user_cards = all_user_cards or user_cards
         self.is_active_trip = is_active_trip
         self.trip_start = trip_start
@@ -102,12 +103,12 @@ class TripScreenView(BaseCardRosterView):
         cards = super().get_filtered_cards()
         return [c for c in cards if c.get("rarity") in ALLOWED_RARITIES]
 
-    async def build_content(self, filtered_cards: list[dict] | None = None) -> str | None:
+    async def build_content(self, filtered_cards: list[dict] | None = None, squad_info: dict | None = None) -> str | None:
         filtered_cards = self.get_filtered_cards() if filtered_cards is None else filtered_cards
         if self.is_active_trip or not filtered_cards:
             return None
 
-        info = self._get_squad_validation_info()
+        info = self._get_squad_validation_info() if squad_info is None else squad_info
         squad_name = self._get_current_squad_name()
 
         squad_str = f"🚌 **Tokyo Training Camp ({squad_name})**\n" + "\n".join(info["slot_lines"])
@@ -136,7 +137,6 @@ class TripScreenView(BaseCardRosterView):
         return squad_str + warning_str + reward_preview
 
     async def build_embed(self) -> discord.Embed:
-        banner_filename = "tokyo_trip.jpg"
         filtered_cards = (self._render_filtered_cards if self._render_filtered_cards is not None else self.get_filtered_cards())
 
         # State 1: Active Trip
@@ -173,7 +173,7 @@ class TripScreenView(BaseCardRosterView):
                     f"{BALL_EMOJI} **{rewards.practice_balls:,}** {BALL_NAME}\n"
                     f"{VOUCHER_EMOJI} **{MAX_DURATION_BONUS_VOUCHERS}** {VOUCHER_NAME}"
                 )
-                banner_filename = "tokyo_trip_complete.webp"
+
             else:
                 progress_value = (
                     f"Milestones: {rewards.current_milestones}/{rewards.max_milestones}\n"
@@ -233,9 +233,8 @@ class TripScreenView(BaseCardRosterView):
             scaled_stats = target_card["scaled_stats"]
             return create_card_embed(target_card, extra_stats=scaled_stats, show_quote=False)
 
-        # Shared color, image attachment, and return for States 1 through 4
+        # Shared color and return for States 1 through 4
         embed.color = discord.Color.teal()
-        embed.set_image(url=f"attachment://{banner_filename}")
         return embed
 
     def _setup_components(self):
@@ -263,10 +262,8 @@ class TripScreenView(BaseCardRosterView):
                 self.add_item(btn_back)
             return
 
-        filtered_cards = self.get_filtered_cards()
-
         # States 2, 3, & 4: Locked, Incomplete Lineup, or No Available Cards
-        if not self.has_met_requirement or not self.has_full_lineup or not filtered_cards:
+        if not self.has_met_requirement or not self.has_full_lineup or not self.get_filtered_cards():
             btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
             btn_back.callback = self._handle_back
             self.add_item(btn_back)
@@ -274,7 +271,6 @@ class TripScreenView(BaseCardRosterView):
 
         # State 5: Normal Squad Building UI
         filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
-
         squad_names_map = {num: data.get("squad_name", DEFAULT_SQUAD_NAME.format(num)) for num, data in self.trip_squads.items()}
 
         # Row 0: Tokyo Squad Dropdown
@@ -291,6 +287,7 @@ class TripScreenView(BaseCardRosterView):
         is_squad_empty = all(not squad_data.get(f"slot_{i}") for i in range(1, TOKYO_TRIP_MAX_PLAYERS + 1))
 
         info = self._get_squad_validation_info()
+        self._render_squad_info = info
         is_send_disabled = is_squad_empty or info["has_exhausted"] or info["has_lineup_conflict"]
 
         if not self.is_slot_selection_mode:
@@ -408,8 +405,7 @@ class TripScreenView(BaseCardRosterView):
         async def callback(interaction: discord.Interaction):
             await lock_view_ui(self, interaction)
             slot_key = f"slot_{slot_index}"
-            await add_to_trip_squad(interaction.user.id, self.current_squad_number, slot_key, self.selected_card_id)
-            self.is_slot_selection_mode = True
+            await add_to_trip_squad(self.user_id, self.current_squad_number, slot_key, self.selected_card_id)
             await self.update_screen(interaction, fetch_db=True)
 
         return callback
@@ -445,10 +441,10 @@ class TripScreenView(BaseCardRosterView):
         total_owned = sum(1 for c in user_cards if c["rarity"] in ALLOWED_RARITIES)
         return total_owned >= TOKYO_TRIP_MIN_OWNED, total_owned
 
-    def _get_current_squad_name(self) -> str:
+    def _get_current_squad_name(self, squad_data: dict | None = None) -> str:
         """Helper to get the current squad's name with proper fallback."""
-        squad_data = self.trip_squads.get(self.current_squad_number, {})
-        return squad_data.get("squad_name", DEFAULT_SQUAD_NAME.format(self.current_squad_number))
+        data = self.trip_squads.get(self.current_squad_number, {}) if squad_data is None else squad_data
+        return data.get("squad_name", DEFAULT_SQUAD_NAME.format(self.current_squad_number))
 
     @staticmethod
     async def _fetch_trip_data(user_id: int) -> dict:
@@ -514,6 +510,9 @@ class TripScreenView(BaseCardRosterView):
 
     def _get_squad_validation_info(self) -> dict:
         """Helper to process squad slots, resolve cards, check for exhaustion and lineup conflicts."""
+        if self._render_squad_info is not None:
+            return self._render_squad_info
+
         card_lookup = {c["id"]: c for c in self.all_user_cards}
         squad_data = self.trip_squads.get(self.current_squad_number, {})
         now_utc = datetime.now(timezone.utc)
@@ -554,20 +553,19 @@ class TripScreenView(BaseCardRosterView):
 
     async def _get_screen_payload(self) -> tuple[str | None, discord.Embed, list[discord.File]]:
         filtered_cards = self.get_filtered_cards()
-        active_rewards = (
-            calculate_tokyo_trip_rewards(self.trip_start, self.user_cards)
-            if self.is_active_trip
-            else None
-        )
+        active_rewards = (calculate_tokyo_trip_rewards(self.trip_start, self.user_cards) if self.is_active_trip else None)
 
         self._render_filtered_cards = filtered_cards
         self._render_rewards = active_rewards
+        if self._render_squad_info is None and not self.is_active_trip and filtered_cards:
+            self._render_squad_info = self._get_squad_validation_info()
         try:
-            content = await self.build_content(filtered_cards)
+            content = await self.build_content(filtered_cards, self._render_squad_info)
             embed = await self.build_embed()
         finally:
             self._render_filtered_cards = None
             self._render_rewards = None
+            self._render_squad_info = None
 
         if self.is_active_trip or not filtered_cards:
             banner_key = "tokyo_trip"
