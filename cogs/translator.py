@@ -122,14 +122,55 @@ def enhance_tweet_formatting(text: str) -> str:
     text = re.sub(r"^>\s*", "", text, flags=re.MULTILINE)
     text = re.sub(r"^\s*[*•\->]\s*$", "", text, flags=re.MULTILINE).strip()
 
-    # 1. First, separate the main tweet body from the image OCR block
+    def is_header(raw_line: str) -> bool:
+        s = raw_line.strip()
+        return bool(s) and not s.startswith("•") and (
+            s.endswith((":", ":**", ":*"))
+            or re.fullmatch(r"\*{1,2}[^*\n]+\*{1,2}", s) is not None
+        )
+
+    # 1. Separate the main tweet body from the image OCR block
     match = re.search(r"(🖼️\s*\*\*Text from Image:?\*\*:?)", text, re.IGNORECASE)
 
     if match:
-        found_header = match.group(1)
-        tweet_body, _, image_text = text.partition(found_header)
+        tweet_body, _, image_text = text.partition(match.group(1))
         tweet_body = tweet_body.strip()
-        image_text = image_text.strip()
+        image_text = image_text.replace("\r\n", "\n").strip()
+
+        # Normalize bullets, strip bold inside bullets, then format sub-headers & slot lines
+        image_text = re.sub(r"^[ \t]*[•◦\-*]\s+", "• ", image_text, flags=re.MULTILINE)
+        image_text = re.sub(r"^(• [^\n]*)$", lambda m: m.group(1).replace("**", ""), image_text, flags=re.MULTILINE)
+        image_text = re.sub(
+            r"^(?:•[ \t]*)?\*{0,2}(Recommended Main (?:Stats|Effects):?)\*{0,2}[ \t]*$",
+            r"*\1*", image_text, flags=re.MULTILINE | re.IGNORECASE)
+        image_text = re.sub(
+            r"^•[ \t]*\*{0,2}([^:\n*]{1,50}:)\*{0,2}[ \t]*$",
+            r"**\1**", image_text, flags=re.MULTILINE)
+        image_text = re.sub(
+            r"^•[ \t]*(?:Part|Slot)?\s*(?:II|IV|VI)(?:\s*Slot)?:.*$",
+            lambda m: re.sub(r"\[([^\]]+)\]", r"\1", m.group(0)), image_text, flags=re.MULTILINE)
+
+        # Add blank lines before headers and long bullets (> 130 chars), never right after a header
+        out: list[str] = []
+        for line in image_text.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+
+            # Step past a trailing blank line so spacing checks look at the prior real line
+            prev = out[-2] if out and out[-1] == "" and len(out) >= 2 else (out[-1] if out else "")
+            prev_header = bool(prev) and is_header(prev)
+            last_bullet = next((p for p in reversed(out) if p.startswith("• ")), None)
+
+            needs_gap = (
+                (is_header(stripped) and not prev_header)
+                or (line.startswith("• ") and not prev_header and last_bullet and len(last_bullet) > 130)
+            )
+            if needs_gap and out and out[-1] != "":
+                out.append("")
+            out.append(line)
+
+        image_text = "\n".join(out)
     else:
         tweet_body = text
         image_text = ""
@@ -137,29 +178,26 @@ def enhance_tweet_formatting(text: str) -> str:
     # 2. Convert the last arrow into 🔥 ONLY within the tweet body
     last_arrow_idx = tweet_body.rfind("➡️")
     if last_arrow_idx != -1:
-        tweet_body = tweet_body[:last_arrow_idx] + "🔥" + tweet_body[last_arrow_idx + 2:]
+        tweet_body = f"{tweet_body[:last_arrow_idx]}🔥{tweet_body[last_arrow_idx + 2:]}"
 
     # 3. Join 2+ consecutive standalone hashtag lines at the bottom of tweet_body
     lines = tweet_body.splitlines()
-    trailing_tags = []
+    trailing_tags: list[str] = []
     while lines and re.fullmatch(r"#\S+", lines[-1].strip()):
         trailing_tags.append(lines.pop().strip())
 
+    # Collect tags bottom-to-top, so reverse before joining multiple tags onto one line
     if len(trailing_tags) >= 2:
         trailing_tags.reverse()
         lines.append(" ".join(trailing_tags))
-        tweet_body = "\n".join(lines)
     elif len(trailing_tags) == 1:
         lines.append(trailing_tags[0])
-        tweet_body = "\n".join(lines)
+
+    tweet_body = "\n".join(lines)
 
     # 4. Re-assemble the body and the image text block
-    if image_text:
-        text = f"{tweet_body}\n\n> 🖼️ **Text from Image**\n{image_text}"
-    else:
-        text = tweet_body
-
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    combined = f"{tweet_body}\n\n> 🖼️ **Text from Image**\n{image_text}" if image_text else tweet_body
+    return re.sub(r"\n{3,}", "\n\n", combined).strip()
 
 # ==============================================================================
 # 3. CLIENT DEFINITION
@@ -218,7 +256,7 @@ class Translator(commands.Cog):
             return ""
 
         max_retries = 3
-        models_to_try = ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+        models_to_try = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
         for model_name in models_to_try:
             logger.info(f"Attempting translation with model: {model_name}")

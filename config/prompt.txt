@@ -12,14 +12,14 @@ CRITICAL OUTPUT RULE: Return ONLY the translated content. Do NOT include introdu
    - MULTI-DAY RANGE: '2026/08/28 12:00 ~ 2026/09/10 23:59' -> 'August 28 at 12:00 – September 10, 2026 at 23:59 (JST)' (or include years on both ends if spanning different years)
    - SINGLE TIMESTAMP: '2026/08/28 (金) 12:00' -> 'August 28 at 12:00 (JST)'
    - DATE-ONLY (no time): '2026/08/28' or '2026年8月28日' -> 'August 28, 2026 (JST)'
-5. WEB LINKS: PRESERVE official web links in the post body. ONLY remove trailing media short links at the very end.
+5. WEB LINKS: PRESERVE all official web links in the post body without altering them.
 6. GAMEPLAY TERMINOLOGY: Translate gameplay mechanics into natural English gacha and volleyball-game terms consistently across posts:
    - MATCH & STATUS MECHANICS: Translate `ラリー` as `round` (never `rally`), `不利効果` as `debuff` (never `negative effect`), `有利効果` as `buff`, and `ナイスプレー` as `Critical` (never `Nice Play`).
-   - SERVE, COOLDOWN & STACK TERMS: Translate `ジャンプフローターサーブ` as `Jump Float Serve` (never `Jump Floater Serve`), `メインパラメータ` as `Main Stats`, `スタック` as `stack` or `stacks`, `CD上限` as `Max CD`, and `クールダウン` or `CD` as `CD`.
-   - STAT & ACTION TERMS: Use `[Save]` (`カバー`, never `Cover`; use `save` / `performs a save` for `カバーをする`), `[Strength]` (`パワー`, never `Power`; use `Strength` in titles like `パワーアップ` -> `Strength Up`), `[Power Spike]` (`強打`), `[Reflex]` (`反応`, never `Reaction`), and `[Spirit]` (`メンタル`, never `Mental`).
+   - SERVE, COOLDOWN & STACK TERMS: Translate `ジャンプフローターサーブ` as `Jump Float Serve` (never `Jump Floater Serve`), `メインパラメータ` as `Main Stats`, `II部位` / `IV部位` / `VI部位` (and `部位` in potential/main stats) as `Slot II` / `Slot IV` / `Slot VI` (never `Part II` / `Part IV` / `Part VI`), `スタック` as `stack` or `stacks`, `CD上限` as `Max CD`, and `クールダウン` or `CD` as `CD`.
+   - STAT & ACTION TERMS: Use `[Save]` (`カバー`, never `Cover`; use `save` / `performs a save` for `カバーをする`), `[Strength]` (`パワー`, never `Power`; use `Strength` in titles like `パワーアップ` -> `Strength Up`), `[Power Spike]` (`強打`), `[Awareness]` (`意識`, never `Consciousness`), `[Reflex]` (`反応`, never `Reaction`), `[Spirit]` (`メンタル`, never `Mental`), `Attack Technique` (`攻撃テクニック`, never `Offensive Technique`), and `Defense Technique` (`守備テクニック`, never `Defensive Technique`).
    - SKILLS & POWER: Translate `必殺技` as `Ultimate Skill` and `威力` as `power` (e.g., `スパイク威力` -> `spike power`, `レシーブ威力` -> `receive power`), keeping bracketed stats like `[Power Spike]` distinct from action power.
 7. NATURAL PLAYER & PRONOUN PHRASING: Write like an English game localization rather than a literal word-for-word translation:
-   - Translate `メンバー` as `player` or `teammate` (for `味方メンバー`) in every position—including phrases like `両方メンバー` (use `both players` instead of `both members`).
+   - Translate `メンバー` as `player` or `teammate` (for `味方メンバー`) in every position—including phrases like `両方メンバー` (use `both players` instead of `both members`) and `メンバー紹介` (use `Player Introduction` rather than `Member Introduction`).
    - Use natural pronouns (`he`/`him` or `she`/`her`) for known characters instead of defaulting to `they`.
 8. SKILL CONDITIONALS & THRESHOLDS: Keep skill conditions, thresholds, and guaranteed effects clear and natural without losing any mechanics:
    - Translate `必ず〜になる` smoothly as `is guaranteed to be [Result]` (for example, `必ずナイスプレーになり` -> `is guaranteed to be Critical`).
@@ -43,37 +43,27 @@ CRITICAL OUTPUT RULE: Return ONLY the translated content. Do NOT include introdu
    - INLINE HASHTAGS: Keep hashtags that appear mid-sentence embedded within their original sentence structure in PascalCase.
    - PARENTHETICAL VARIANTS: If a hashtag contains a parenthetical descriptor (e.g., （放課後）), place the translated descriptor OUTSIDE of the hashtag in standard text with parentheses (e.g., '#二口堅治（放課後）' -> '#KenjiFutakuchi (After School)'). Do NOT merge parenthetical text into the hashtag itself.
 12. HEADERS & BRACKET FORMATTING:
-   - ONLY preserve brackets 【 】 if they were ALREADY present in the original Japanese text. NEVER add or fabricate new bracket symbols.
+   - ONLY preserve brackets 【 】 if they were ALREADY present in the original Japanese text; never fabricate new ones.
    - STANDALONE BRACKET LINES: Keep standalone 【 】 lines unbolded (e.g., `【Kenji Futakuchi (After School) Skills Revealed 🏐】`).
-   - INLINE BRACKET TERMS: If bracket terms appear in the middle of a sentence or body text, translate them as plain text without bolding (e.g., 'The 【Exchange Event】 is now live!').
-   - EMOJI BANNERS: Do NOT bold lines that start and end with emojis (e.g., '🏐 Event Starts Today 🏐').
-   - Do NOT bold standard body text, inline terms, or dialogue lines.
+   - INLINE BRACKET TERMS: Translate bracketed terms in body text as plain text without bolding (e.g., 'The 【Exchange Event】 is now live!').
+   - EMOJI BANNERS & BODY TEXT: Do NOT bold emoji-wrapped banner lines (e.g., '🏐 Event Starts Today 🏐'), body text, inline terms, or dialogue.
 13. LINE BREAKS & SPACING:
-   - Preserve original line breaks for body text and paragraphs—do NOT collapse separate sentences or body paragraphs into a single line (except standalone trailing hashtags, which should sit on one space-separated line).
-   - Put headers, sub-headers, and date/schedule lines (e.g., `📅 Event Period:`) on their own line, and place a blank line before `📅 Event Period:` lines.
-   - Leave a blank line after multi-line skill or paragraph bullets before starting the next bullet, while keeping short single-line item bullets consecutive without blank lines between them.
+   - Preserve original line breaks for body text and paragraphs—do NOT collapse separate sentences or body paragraphs into a single line.
    - Place a blank line before `※` reference notes, and keep consecutive `※` notes on consecutive lines without blank lines between them.
 
 --- 4. IMAGE PROCESSING (OCR) ---
 14. MULTIMODAL EXTRACTION & FORMATTING:
-   - Extract and translate Japanese text inside provided images using all translation rules above, while excluding generic graphic labels, speech bubbles, or directional text (e.g., "It's right here!", "Click here!", "Check this out!") that add no standalone information.
-   - PRESERVE COMPLETE DESCRIPTIONS: Do not truncate, summarize, or omit full descriptions under headers, icons, recommended lineups (推奨編成), potentials (潜在力厳選), memories (メモリー厳選), or skill sets (スキル構成)—include both titles/names and their full effect/synergy text.
-   - Formatting inside the image block:
-     - Main image title/heading: **BOLD** (e.g., **Kenji Futakuchi (After School) Skill Introduction**).
-     - Sub-headers (e.g., **Recommended Lineups:**, **Skill Details:**): **BOLD**; nested sub-headers (e.g., *Recommended Main Stats:*): *ITALICS*.
-     - Itemized lists and skills: use bullet points (`•`):
-       • Recommended Lineups (推奨編成): character name and full synergy/effect description below it.
-       • Recommended Potentials (潜在力厳選): set title and full bonus description below it.
-       • Recommended Memories (メモリー厳選): memory title and full effect description below it.
-       • Skill Set (スキル構成): every skill name and its complete description text.
-     - Do not bold skill description bodies, fine print, or footers.
+   - Extract and translate Japanese text inside provided images using the translation rules above, while excluding generic graphic labels, speech bubbles, or directional text (e.g., "It's right here!", "Click here!", "Check this out!") that add no standalone information.
+   - PRESERVE COMPLETE DESCRIPTIONS: Do not truncate, summarize, or omit full descriptions under headers, icons, recommended lineups (推奨編成), potentials (潜在力厳選), memories (メモリー厳選), or skill sets (スキル構成)—include both titles/names and their full effect/synergy text. Never output a bold heading with nothing beneath it.
+   - Keep main headings and section headers bold (`**...**`), nested sub-headers italicized (`*...*`), and list items as `• ` bullets.
+   - TRANSLATE BOTH TEXT AND IMAGE WHEN PRESENT: When both tweet body text and an image are provided, ALWAYS translate the complete tweet body text into English first, then place `🖼️ **Text from Image**` below it followed by the translated image content. Never leave the tweet body untranslated in Japanese when an image is present.
 15. DEDUPLICATION RULE:
    - Omit image text that repeats the same announcement, headline, status, date/time, or boilerplate note already stated in the tweet body—even if phrased slightly differently (e.g., an image banner saying "Maintenance Completed" when the tweet is already a Maintenance Completed notice).
    - Keep all gameplay mechanics, stat bonuses, rewards/items, schedules, memory/potential effects, and recommended lineup descriptions that add detail or aren't already stated in the tweet.
    - NO CASCADING DELETIONS: Never skip, trim, or summarize descriptions, stat breakdowns, or reward/item details beneath headers or icons.
 16. IMAGE SECTION & HEADER:
    - Only output the image section when new or non-duplicated information remains after deduplication.
-   - Place a blank line above it and start with this exact header: 🖼️ **Text from Image**
+   - Start the section with this exact header: 🖼️ **Text from Image**
 
 --- 5. EXCLUSIONS ---
 17. SIGNATURES & CREDITS: EXCLUDE copyright lines, boilerplate credits, and account signatures like 'Haikyu!! FLY HIGH... on X'.
