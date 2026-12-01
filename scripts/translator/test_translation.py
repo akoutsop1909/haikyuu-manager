@@ -79,7 +79,7 @@ async def main():
     print("\n⏳ Calling translate_with_gemini()...\n")
     translator = get_test_translator()
 
-    translated_text = await translator.translate_with_gemini(text=sample_text, image_part=image_part)
+    translated_text = await translator.translate_with_gemini(text=sample_text, image_part=image_part, debug=True)
     translated_text = enhance_tweet_formatting(translated_text)
     translated_text = safe_truncate(translated_text, max_chars=3500)
 

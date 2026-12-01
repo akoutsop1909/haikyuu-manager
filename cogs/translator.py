@@ -1,8 +1,8 @@
 """Translator Cog - Japanese-to-English Twitter/X Translator.
 
-Monitors Japanese Twitter unfurls in the source channel, runs text and
-multimodal image OCR through Gemini API, and posts formatted English
-embeds to the destination channel with offline catch-up support.
+Monitors Japanese Twitter/X unfurls in the Japanese channel, runs text and
+multimodal image OCR via Gemini, formats outputs for Discord, and posts
+translated embeds to the English channel with catch-up support.
 """
 
 # ==============================================================================
@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 import discord
 from discord.ext import commands, tasks
+import emoji
 from google import genai
 from google.genai import errors, types
 from PIL import Image
@@ -112,15 +113,23 @@ def enhance_tweet_formatting(text: str) -> str:
     if not text:
         return ""
 
-    # Strip accidental code blocks, signatures, and trailing URLs
-    text = re.sub(r"^```(?:markdown)?\n?", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\n?```$", "", text)
+    # Strip accidental code blocks, signatures, trailing URLs, blockquotes, and lone structual artifacts
+    text = re.sub(r"^[ \t]*```[a-zA-Z0-9_-]*[ \t]*\r?\n?", "", text, flags=re.MULTILINE)
+    text = re.sub(r"\r?\n?[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE)
     text = re.sub(r"(?i)\*?\*?haikyu!!\s+fly\s+high.*?\b\w+\s+on\s+x\*?\*?", "", text)
     text = re.sub(r"\s*https?://\S+\s*$", "", text)
+    text = re.sub(r"^(?:>[ \t]*|[ \t]*[*•\->][ \t]*)$", "", text, flags=re.MULTILINE).strip()
 
-    # Strip blockquotes and lone structural artifacts
-    text = re.sub(r"^>\s*", "", text, flags=re.MULTILINE)
-    text = re.sub(r"^\s*[*•\->]\s*$", "", text, flags=re.MULTILINE).strip()
+    # Normalize parenthetical descriptors attached to hashtags (e.g., #Tag(Desc) -> #Tag (Desc))
+    text = re.sub(r"(#[^\s（(]+)[ \t]*[（(]([^）)\n]+)[）)]", r"\1 (\2)", text)
+
+    # Unbold emoji-wrapped lines and standalone 【...】 lines
+    text = re.sub(r"^\*{1,2}(【[^*\n]+】|[^\w\s*#]+[^\n]*?[^\w\s*#]+)\*{1,2}$", r"\1", text, flags=re.MULTILINE)
+
+    # Normalize image header variants before splitting body and image text
+    text = re.sub(
+        r"^[ \t]*\*{0,2}🖼️[ \t]*\*{0,2}Text from Image:?\*{0,2}:?[ \t]*$",
+        "🖼️ **Text from Image**", text, flags=re.MULTILINE | re.IGNORECASE)
 
     def is_header(raw_line: str) -> bool:
         s = raw_line.strip()
@@ -129,7 +138,7 @@ def enhance_tweet_formatting(text: str) -> str:
             or re.fullmatch(r"\*{1,2}[^*\n]+\*{1,2}", s) is not None
         )
 
-    # 1. Separate the main tweet body from the image OCR block
+    # Separate the main tweet body from the image OCR block
     match = re.search(r"(🖼️\s*\*\*Text from Image:?\*\*:?)", text, re.IGNORECASE)
 
     if match:
@@ -150,37 +159,70 @@ def enhance_tweet_formatting(text: str) -> str:
             r"^•[ \t]*(?:Part|Slot)?\s*(?:II|IV|VI)(?:\s*Slot)?:.*$",
             lambda m: re.sub(r"\[([^\]]+)\]", r"\1", m.group(0)), image_text, flags=re.MULTILINE)
 
-        # Add blank lines before headers and long bullets (> 130 chars), never right after a header
-        out: list[str] = []
-        for line in image_text.splitlines():
-            stripped = line.strip()
-            if not stripped:
-                continue
+        raw_lines = [ln for ln in image_text.splitlines() if ln.strip()]
 
-            # Step past a trailing blank line so spacing checks look at the prior real line
-            prev = out[-2] if out and out[-1] == "" and len(out) >= 2 else (out[-1] if out else "")
-            prev_header = bool(prev) and is_header(prev)
-            last_bullet = next((p for p in reversed(out) if p.startswith("• ")), None)
+        # Find bullet index ranges (start_idx, end_idx) that contain at least one long bullet
+        spaced_ranges: list[tuple[int, int]] = []
+        i = 0
+        while i < len(raw_lines):
+            if raw_lines[i].startswith("• "):
+                start = i
+                while i < len(raw_lines) and raw_lines[i].startswith("• "):
+                    i += 1
+                end = i
+                if (end - start) > 1 and any(len(ln) > 200 for ln in raw_lines[start:end]):
+                    spaced_ranges.append((start, end))
+            else:
+                i += 1
 
-            needs_gap = (
-                (is_header(stripped) and not prev_header)
-                or (line.startswith("• ") and not prev_header and last_bullet and len(last_bullet) > 130)
-            )
-            if needs_gap and out and out[-1] != "":
-                out.append("")
-            out.append(line)
+        # Emit lines with a blank line before non-bullet headers and between long bullet runs
+        formatted_lines: list[str] = []
+        for idx, line in enumerate(raw_lines):
+            is_bullet = line.startswith("• ")
 
-        image_text = "\n".join(out)
+            if not is_bullet and formatted_lines and formatted_lines[-1] != "":
+                prev_non_empty = formatted_lines[-1]
+                if not is_header(prev_non_empty):
+                    formatted_lines.append("")
+
+            formatted_lines.append(line)
+
+            in_spaced_run = any(start <= idx < end - 1 for start, end in spaced_ranges)
+            if in_spaced_run:
+                formatted_lines.append("")
+
+        image_text = "\n".join(formatted_lines)
     else:
         tweet_body = text
         image_text = ""
 
-    # 2. Convert the last arrow into 🔥 ONLY within the tweet body
+    # Ensure a blank line before schedule labels and a single newline after the colon
+    schedule_labels = r"(?:📅\s*Event Period\s*:|🏐\s*Scheduled Date & Time\s*:)"
+    tweet_body = re.sub(rf"(?<!^)\n*(?={schedule_labels})", "\n\n", tweet_body, flags=re.MULTILINE)
+    tweet_body = re.sub(rf"({schedule_labels})[ \t]*\n+[ \t]*", r"\1\n", tweet_body)
+
+    # Convert the last arrow into 🔥 ONLY within the tweet body
     last_arrow_idx = tweet_body.rfind("➡️")
     if last_arrow_idx != -1:
         tweet_body = f"{tweet_body[:last_arrow_idx]}🔥{tweet_body[last_arrow_idx + 2:]}"
 
-    # 3. Join 2+ consecutive standalone hashtag lines at the bottom of tweet_body
+    # Strip bold/italic markers wrapping 【...】 in tweet_body
+    tweet_body = re.sub(r"\*{1,2}(【[^*\n]+?】)\*{1,2}", r"\1", tweet_body)
+
+    # Enforce ALL CAPS on line 0 if it has no emojis and no CJK/angle brackets
+    body_lines = tweet_body.splitlines()
+    if body_lines:
+        first = body_lines[0].strip()
+        has_brackets_or_emoji = (bool(re.search(r"[【】〈〉《》]", first)) or emoji.emoji_count(first) > 0)
+        if first and not has_brackets_or_emoji:
+            body_lines[0] = first.upper()
+        tweet_body = "\n".join(body_lines)
+
+    # Ensure a blank line before ※ notes, while keeping consecutive ※ notes on adjacent lines
+    tweet_body = re.sub(r"(?<!^)\n*(?=※)", "\n\n", tweet_body, flags=re.MULTILINE)
+    tweet_body = re.sub(r"(^※[^\n]*)\n+(?=※)", r"\1\n", tweet_body, flags=re.MULTILINE)
+
+    # Join 2+ consecutive standalone hashtag lines at the bottom of tweet_body
     lines = tweet_body.splitlines()
     trailing_tags: list[str] = []
     while lines and re.fullmatch(r"#\S+", lines[-1].strip()):
@@ -195,8 +237,9 @@ def enhance_tweet_formatting(text: str) -> str:
 
     tweet_body = "\n".join(lines)
 
-    # 4. Re-assemble the body and the image text block
+    # Re-assemble the body and the image text block
     combined = f"{tweet_body}\n\n> 🖼️ **Text from Image**\n{image_text}" if image_text else tweet_body
+    combined = re.sub(r"[ \t]+$", "", combined, flags=re.MULTILINE)
     return re.sub(r"\n{3,}", "\n\n", combined).strip()
 
 # ==============================================================================
@@ -250,13 +293,14 @@ class Translator(commands.Cog):
 # ==============================================================================
 # 4. GEMINI TRANSLATION & OCR ENGINE
 # ==============================================================================
-    async def translate_with_gemini(self, text: str = "", image_part: types.Part | None = None) -> str:
+    async def translate_with_gemini(self, text: str = "", image_part: types.Part | None = None, debug: bool = False) -> str:
         """Translates Japanese tweet text and performs image OCR via Gemini API with fallbacks."""
         if not text and not image_part:
             return ""
 
         max_retries = 3
-        models_to_try = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+        models_to_try = ["gemini-3.6-flash", "gemini-3.5-flash"] if not debug else []
+        models_to_try.append("gemini-3.5-flash-lite")
 
         for model_name in models_to_try:
             logger.info(f"Attempting translation with model: {model_name}")
