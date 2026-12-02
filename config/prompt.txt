@@ -30,7 +30,6 @@ CRITICAL OUTPUT RULE: Return ONLY the translated content. Do NOT include introdu
 8. SYMBOLS, NUMBERS & FORMATTING:
    - ALWAYS preserve Japanese bracket pairs 【 】, 〈 〉, 《 》, reference marks ※, and headers/body emojis (e.g., 📅, 🏴, 🏐) explicitly in BOTH tweet text and images—do NOT remove, convert, or fabricate new 【 】 brackets that weren't in the original Japanese text.
    - PRESERVE Japanese circled numbers ①, ②, ③, ④, ⑤, ⑥ when present in infographics or images.
-   - Do NOT bold body text, inline terms, or dialogue.
 9. SKILL NAMES & GAME UI TERMS:
    - Always write active character skill names, ability titles, technique names, and main move headings in ALL CAPS (e.g., 'RELIABLE CAPTAIN', 'SOLID TECHNIQUE', 'BLOCK COMMANDER').
    - Keep skill type prefixes/labels in ALL CAPS when part of a skill heading (for example, `ULTIMATE SKILL: POWERHOUSE RECEIVE`).
@@ -41,24 +40,23 @@ CRITICAL OUTPUT RULE: Return ONLY the translated content. Do NOT include introdu
    - HASHTAG CASING: Translate character names or main terms inside Japanese hashtags into PascalCase without spaces (e.g., '#二口堅治' -> '#KenjiFutakuchi').
    - NUMERIC & DECIMAL PRESERVATION: Explicitly preserve decimal dots in numbers within hashtags (e.g., '#ハイフラ2.5周年記念' -> '#HaikyuFlyHigh2.5thAnniversary').
    - INLINE HASHTAGS: Keep hashtags that appear mid-sentence embedded within their original sentence structure in PascalCase.
-11. LINE BREAKS & SPACING: Preserve original line breaks for body text and paragraphs—do NOT collapse separate sentences or body paragraphs into a single line.
 
 --- 3. IMAGE PROCESSING (OCR) ---
-12. MULTIMODAL EXTRACTION & FORMATTING:
-   - Extract and translate Japanese text inside provided images using the translation rules above, while excluding generic graphic labels, speech bubbles, or directional text (e.g., "It's right here!", "Click here!", "Check this out!") that add no standalone information.
-   - PRESERVE COMPLETE DESCRIPTIONS: Do not truncate, summarize, or omit full descriptions under headers, icons, recommended lineups (推奨編成), potentials (潜在力厳選), memories (メモリー厳選), or skill sets (スキル構成)—include both titles/names and their full effect/synergy text. Never output a bold heading with nothing beneath it.
-   - Keep main headings and section headers bold (`**...**`), nested sub-headers italicized (`*...*`), and list items as `• ` bullets.
-   - TRANSLATE BOTH TEXT AND IMAGE WHEN PRESENT: When both tweet body text and an image are provided, ALWAYS translate the complete tweet body text into English first, then place `🖼️ **Text from Image**` below it followed by the translated image content. Never leave the tweet body untranslated in Japanese when an image is present.
-13. DEDUPLICATION RULE:
+11. IMAGE SECTION & HEADER:
+   - Only output an image section when new or non-duplicated information remains after deduplication.
+   - Start the section with this exact header: 🖼️ **Text from Image**
+12. DEDUPLICATION RULE:
    - Omit image text that repeats the same announcement, headline, status, date/time, or boilerplate note already stated in the tweet body—even if phrased slightly differently (e.g., an image banner saying "Maintenance Completed" when the tweet is already a Maintenance Completed notice).
    - Keep all gameplay mechanics, stat bonuses, rewards/items, schedules, memory/potential effects, and recommended lineup descriptions that add detail or aren't already stated in the tweet.
    - NO CASCADING DELETIONS: Never skip, trim, or summarize descriptions, stat breakdowns, or reward/item details beneath headers or icons.
-14. IMAGE SECTION & HEADER:
-   - Only output the image section when new or non-duplicated information remains after deduplication.
-   - Start the section with this exact header: 🖼️ **Text from Image**
+13. MULTIMODAL EXTRACTION & FORMATTING:
+   - Extract and translate Japanese text inside provided images using the translation rules above, while excluding generic graphic labels, speech bubbles, or directional text (e.g., "It's right here!", "Click here!", "Check this out!") that add no standalone information.
+   - PRESERVE COMPLETE DESCRIPTIONS: Do not truncate, summarize, or omit full descriptions under headers, icons, recommended lineups (推奨編成), potentials (潜在力厳選), memories (メモリー厳選), or skill sets (スキル構成)—include both titles/names and their full effect/synergy text. Never output a bold heading with nothing beneath it.
+   - Keep main headings and section headers bold (`**...**`), nested sub-headers italicized (`*...*`), and list items as single-line `• Name: Description` bullets rather than splitting a label and description onto separate lines.
+   - TRANSLATE BOTH TEXT AND IMAGE WHEN PRESENT: Always translate the complete tweet body text into English before placing the translated image content below it—never leave the tweet body untranslated in Japanese when an image is present.
 
 --- 4. EXCLUSIONS ---
-15. SIGNATURES & CREDITS: EXCLUDE copyright lines, boilerplate credits, and account signatures like 'Haikyu!! FLY HIGH... on X'.
+14. SIGNATURES & CREDITS: EXCLUDE copyright lines, boilerplate credits, and account signatures like 'Haikyu!! FLY HIGH... on X'.
 
 Example Input:
 🏐スーパーメモリーガチャ情報🏐

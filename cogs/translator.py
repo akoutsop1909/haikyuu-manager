@@ -196,18 +196,19 @@ def enhance_tweet_formatting(text: str) -> str:
         tweet_body = text
         image_text = ""
 
-    # Ensure a blank line before schedule labels and a single newline after the colon
-    schedule_labels = r"(?:📅\s*Event Period\s*:|🏐\s*Scheduled Date & Time\s*:)"
-    tweet_body = re.sub(rf"(?<!^)\n*(?={schedule_labels})", "\n\n", tweet_body, flags=re.MULTILINE)
-    tweet_body = re.sub(rf"({schedule_labels})[ \t]*\n+[ \t]*", r"\1\n", tweet_body)
+    # Normalize calendar emoji variants to 📅, put a blank line before the label and a single newline right after the colon.
+    tweet_body = re.sub(r"(?:📅\ufe0f?|🗓️\ufe0f?)[ \t]*(Event Period\s*:)", r"📅 \1", tweet_body)
+    schedule_labels = r"(?:📅[ \t]*Event Period\s*:|🏐\ufe0f?[ \t]*Scheduled Date & Time\s*:)"
+    tweet_body = re.sub(rf"(?<!\A)\n*(?={schedule_labels})", "\n\n", tweet_body)
+    tweet_body = re.sub(rf"({schedule_labels})\s*", r"\1\n", tweet_body)
 
     # Convert the last arrow into 🔥 ONLY within the tweet body
     last_arrow_idx = tweet_body.rfind("➡️")
     if last_arrow_idx != -1:
         tweet_body = f"{tweet_body[:last_arrow_idx]}🔥{tweet_body[last_arrow_idx + 2:]}"
 
-    # Strip bold/italic markers wrapping 【...】 in tweet_body
-    tweet_body = re.sub(r"\*{1,2}(【[^*\n]+?】)\*{1,2}", r"\1", tweet_body)
+    # Strip bold/italic markers inside tweet_body while preserving 【...】 and emojis
+    tweet_body = re.sub(r"\*{1,2}([^*\n]+?)\*{1,2}", r"\1", tweet_body)
 
     # Enforce ALL CAPS on line 0 if it has no emojis and no CJK/angle brackets
     body_lines = tweet_body.splitlines()
