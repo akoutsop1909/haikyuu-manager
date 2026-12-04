@@ -113,11 +113,9 @@ def enhance_tweet_formatting(text: str) -> str:
     if not text:
         return ""
 
-    # Strip accidental code blocks, signatures, trailing URLs, blockquotes, and lone structual artifacts
+    # Strip accidental code blocks, blockquotes, and lone structual artifacts
     text = re.sub(r"^[ \t]*```[a-zA-Z0-9_-]*[ \t]*\r?\n?", "", text, flags=re.MULTILINE)
     text = re.sub(r"\r?\n?[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE)
-    text = re.sub(r"(?i)\*?\*?haikyu!!\s+fly\s+high.*?\b\w+\s+on\s+x\*?\*?", "", text)
-    text = re.sub(r"\s*https?://\S+\s*$", "", text)
     text = re.sub(r"^(?:>[ \t]*|[ \t]*[*•\->][ \t]*)$", "", text, flags=re.MULTILINE).strip()
 
     # Normalize parenthetical descriptors attached to hashtags (e.g., #Tag(Desc) -> #Tag (Desc))
@@ -127,8 +125,7 @@ def enhance_tweet_formatting(text: str) -> str:
     text = re.sub(r"^\*{1,2}(【[^*\n]+】|[^\w\s*#]+[^\n]*?[^\w\s*#]+)\*{1,2}$", r"\1", text, flags=re.MULTILINE)
 
     # Normalize image header variants before splitting body and image text
-    text = re.sub(
-        r"^[ \t]*\*{0,2}🖼️[ \t]*\*{0,2}Text from Image:?\*{0,2}:?[ \t]*$",
+    text = re.sub(r"^[ \t]*\*{0,2}🖼️[ \t]*\*{0,2}Text from Image:?\*{0,2}:?[ \t]*$",
         "🖼️ **Text from Image**", text, flags=re.MULTILINE | re.IGNORECASE)
 
     def is_header(raw_line: str) -> bool:
@@ -197,8 +194,9 @@ def enhance_tweet_formatting(text: str) -> str:
         image_text = ""
 
     # Normalize calendar emoji variants to 📅, put a blank line before the label and a single newline right after the colon.
-    tweet_body = re.sub(r"(?:📅\ufe0f?|🗓️\ufe0f?)[ \t]*(Event Period\s*:)", r"📅 \1", tweet_body)
-    schedule_labels = r"(?:📅[ \t]*Event Period\s*:|🏐\ufe0f?[ \t]*Scheduled Date & Time\s*:)"
+    tweet_body = re.sub(r"(?:📅\ufe0f?|🗓️\ufe0f?)[ \t]*(?:(?:Gacha|Rerun|Event)[ \t]+)?(Event Period\s*:)",
+        r"📅 \1", tweet_body, flags=re.IGNORECASE)
+    schedule_labels = r"(?:📅[ \t]*(?:(?:Gacha|Rerun|Event)[ \t]+)?Event Period\s*:|🏐\ufe0f?[ \t]*Scheduled Date & Time\s*:)"
     tweet_body = re.sub(rf"(?<!\A)\n*(?={schedule_labels})", "\n\n", tweet_body)
     tweet_body = re.sub(rf"({schedule_labels})\s*", r"\1\n", tweet_body)
 
@@ -223,18 +221,20 @@ def enhance_tweet_formatting(text: str) -> str:
     tweet_body = re.sub(r"(?<!^)\n*(?=※)", "\n\n", tweet_body, flags=re.MULTILINE)
     tweet_body = re.sub(r"(^※[^\n]*)\n+(?=※)", r"\1\n", tweet_body, flags=re.MULTILINE)
 
-    # Join 2+ consecutive standalone hashtag lines at the bottom of tweet_body
+    # Remove trailing t.co links first so they don't block hashtag detection
+    tweet_body = re.sub(r"(?:[ \t]+|\n+)https?://t\.co/\S+\s*$", "", tweet_body).rstrip()
+
+    # Collect trailing standalone hashtag lines from the bottom of tweet_body
     lines = tweet_body.splitlines()
     trailing_tags: list[str] = []
-    while lines and re.fullmatch(r"#\S+", lines[-1].strip()):
-        trailing_tags.append(lines.pop().strip())
+    while lines and re.fullmatch(r"(?:#[^\s#]+\s*)+", lines[-1].strip()):
+        # Split in case Gemini already grouped two tags onto one trailing line
+        tags_on_line = lines.pop().strip().split()
+        trailing_tags.extend(reversed(tags_on_line))
 
-    # Collect tags bottom-to-top, so reverse before joining multiple tags onto one line
-    if len(trailing_tags) >= 2:
+    if trailing_tags:
         trailing_tags.reverse()
         lines.append(" ".join(trailing_tags))
-    elif len(trailing_tags) == 1:
-        lines.append(trailing_tags[0])
 
     tweet_body = "\n".join(lines)
 

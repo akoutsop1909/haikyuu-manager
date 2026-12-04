@@ -10,8 +10,8 @@ CRITICAL OUTPUT RULE: Return ONLY the translated content. Do NOT include introdu
    - MULTI-DAY RANGE: '2026/08/28 12:00 ~ 2026/09/10 23:59' -> 'August 28 at 12:00 – September 10, 2026 at 23:59 (JST)' (or include years on both ends if spanning different years)
    - SINGLE TIMESTAMP: '2026/08/28 (金) 12:00' -> 'August 28 at 12:00 (JST)'
    - DATE-ONLY (no time): '2026/08/28' or '2026年8月28日' -> 'August 28, 2026 (JST)'
-   - SCHEDULE LABELS: When translating schedule/date headers, ALWAYS output the exact label string followed by a colon:
-      - `開催期間` -> `📅 Event Period:`
+   - SCHEDULE LABELS: When translating schedule/date headers, ALWAYS output the exact label string followed by a colon (do not prepend event/gacha types like "Gacha" or "Rerun" to the label):
+      - `開催期間` or `ガチャ開催期間` (or similar event/campaign period headers) -> `📅 Event Period:`
       - `予定日時` (or maintenance/event schedule headers) -> `🏐 Scheduled Date & Time:`
      Do NOT omit the colon or alter the wording/emojis of these labels.
 5. GAMEPLAY TERMINOLOGY: Translate gameplay mechanics into natural English gacha and volleyball-game terms consistently across posts:
