@@ -58,7 +58,7 @@ class AdminHomeView(discord.ui.View):
 
         if is_new:
             status_text = "Created New Admin Account"
-            desc = "🎁 **Starter Pack & Starter Team 1** granted!\n\n**Admin Pack Items:**\n" + format_inventory_lines()
+            desc = "🎁 **Starter Pack & Starter Team** granted!\n\n**Admin Pack Items:**\n" + format_inventory_lines(ADMIN_PACK)
         else:
             status_text = "Boosted Existing Account"
             desc = format_inventory_lines(ADMIN_PACK)
