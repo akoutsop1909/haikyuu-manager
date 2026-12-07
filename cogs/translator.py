@@ -118,9 +118,6 @@ def enhance_tweet_formatting(text: str) -> str:
     text = re.sub(r"\r?\n?[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE)
     text = re.sub(r"^(?:>[ \t]*|[ \t]*[*•\->][ \t]*)$", "", text, flags=re.MULTILINE).strip()
 
-    # Normalize parenthetical descriptors attached to hashtags (e.g., #Tag(Desc) -> #Tag (Desc))
-    text = re.sub(r"(#[^\s（(]+)[ \t]*[（(]([^）)\n]+)[）)]", r"\1 (\2)", text)
-
     # Unbold emoji-wrapped lines and standalone 【...】 lines
     text = re.sub(r"^\*{1,2}(【[^*\n]+】|[^\w\s*#]+[^\n]*?[^\w\s*#]+)\*{1,2}$", r"\1", text, flags=re.MULTILINE)
 
@@ -238,8 +235,17 @@ def enhance_tweet_formatting(text: str) -> str:
 
     tweet_body = "\n".join(lines)
 
-    # Re-assemble the body and the image text block
+    # Reassemble body and image block, then split non-hashtag camelCase
     combined = f"{tweet_body}\n\n> 🖼️ **Text from Image**\n{image_text}" if image_text else tweet_body
+
+    def _split_camel_case(m: re.Match) -> str:
+        token = m.group(1)
+        if token.startswith(("http", "www")):
+            return token
+        return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", token)
+
+    combined = re.sub(r"(?<![#\w])([A-Za-z0-9_]+)", _split_camel_case, combined)
+
     combined = re.sub(r"[ \t]+$", "", combined, flags=re.MULTILINE)
     return re.sub(r"\n{3,}", "\n\n", combined).strip()
 

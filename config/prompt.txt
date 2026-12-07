@@ -37,8 +37,9 @@ CRITICAL OUTPUT RULE: Return ONLY the translated content. Do NOT include introdu
    - Translate Japanese potential set names, memory names, and UI terms (e.g., '強力なディフェンス', 'ナイスプレー') into standard English Title Case (e.g., 'Powerful Defense', 'Precision Block', 'Critical').
    - Do NOT force general body text, item set names, dialogue, character names, or skill descriptions into ALL CAPS.
 10. HASHTAG FORMATTING:
-   - HASHTAG CASING: Translate character names or main terms inside Japanese hashtags into PascalCase without spaces (e.g., '#二口堅治' -> '#KenjiFutakuchi').
-   - NUMERIC & DECIMAL PRESERVATION: Explicitly preserve decimal dots in numbers within hashtags (e.g., '#ハイフラ2.5周年記念' -> '#HaikyuFlyHigh2.5thAnniversary').
+   - NO FABRICATED HASHTAGS: Only output `#` on terms that already start with `#` in the original post. Even if a character name or variant appears as a `#` hashtag elsewhere in the post, do NOT add `#` when that same name or variant appears in body text or inside `「」` quotes (e.g., `#二口堅治（放課後）` stays `#KenjiFutakuchi (After School)`, while `新SPメンバー「二口堅治（放課後）」` stays `new SP player "Kenji Futakuchi (After School)"`—never `#KenjiFutakuchi (After School)`).
+   - HASHTAG CASING: Translate character names or main terms inside existing Japanese hashtags into PascalCase without spaces. If a Japanese hashtag includes a parenthetical variant `（...）` or `(...)`, place the translated variant outside the hashtag in Title Case with a leading space (e.g., `#二口堅治` -> `#KenjiFutakuchi`, `#二口堅治（放課後）` -> `#KenjiFutakuchi (After School)`).
+   - NUMERIC & DECIMAL PRESERVATION: Explicitly preserve decimal dots in numbers within hashtags (e.g., `#ハイフラ2.5周年記念` -> `#HaikyuFlyHigh2.5thAnniversary`).
    - INLINE HASHTAGS: Keep hashtags that appear mid-sentence embedded within their original sentence structure in PascalCase.
 
 --- 3. IMAGE PROCESSING (OCR) ---
