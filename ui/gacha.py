@@ -6,8 +6,8 @@ from engine.data_loader import CARDS_BY_ID, STARTER_PACK, ITEM_METADATA
 from database import register_user, claim_daily, claim_birthday, get_inventory
 
 # Load item metadata shortcuts
-COIN_EMOJI = ITEM_METADATA["coins"]["emoji"]
-BALL_EMOJI = ITEM_METADATA["balls"]["emoji"]
+COIN_EMOJI = ITEM_METADATA["coin"]["emoji"]
+BALL_EMOJI = ITEM_METADATA["ball"]["emoji"]
 
 class UserHomeView(discord.ui.View):
     def __init__(self, user_id: int, check_registration: bool = True):

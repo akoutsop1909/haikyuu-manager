@@ -66,6 +66,7 @@ if bonds_dir.exists():
 else:
     logger.warning(f"Missing bonds directory at: {bonds_dir}")
 
+
 STARTER_PACK = CONFIG.get("STARTER_PACK", {})
 DAILY_REWARD = CONFIG.get("DAILY_REWARD", {})
 BIRTHDAY_REWARD = CONFIG.get("BIRTHDAY_REWARD", {})
@@ -77,12 +78,12 @@ TOKYO_TRIP_CONFIG = CONFIG.get("TOKYO_TRIP", {})
 ADMIN_PACK = CONFIG.get("ADMIN_PACK", {})
 
 ITEM_METADATA = {
-    "pass": {"name": "Match Passes", "singular": "Match Pass", "emoji": "🪪"},
-    "coins": {"name": "Scout Coins", "singular": "Scout Coin", "emoji": "🪙"},
-    "balls": {"name": "Practice Balls", "singular": "Practice Ball", "emoji": "🏐"},
-    "drinks": {"name": "Sports Drinks", "singular": "Sports Drink", "emoji": "🥤"},
-    "vouchers": {"name": "Drink Vouchers", "singular": "Drink Voucher", "emoji": "🎟️"},
-    "scraps": {"name": "Voucher Scraps", "singular": "Voucher Scrap", "emoji": "🧾"},
+    "pass": {"singular": "Match Pass", "plural": "Match Passes", "emoji": "🪪"},
+    "coin": {"singular": "Scout Coin", "plural": "Scout Coins", "emoji": "🪙"},
+    "ball": {"singular": "Practice Ball", "plural": "Practice Balls", "emoji": "🏐"},
+    "drink": {"singular": "Sports Drink", "plural": "Sports Drinks", "emoji": "🥤"},
+    "voucher": {"singular": "Drink Voucher", "plural": "Drink Vouchers", "emoji": "🎟️"},
+    "scrap": {"singular": "Voucher Scrap", "plural": "Voucher Scraps", "emoji": "🧾"},
 }
 
 STARTING_SLOTS = [

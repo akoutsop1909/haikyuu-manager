@@ -35,17 +35,17 @@ def format_inventory_lines(data: dict | object) -> str:
     """Formats the standard 4 game inventory from either a dict or an inventory/pack object."""
     resource_keys = [
         ("pass", "match_passes"),
-        ("coins", "scout_coins"),
-        ("balls", "practice_balls"),
-        ("drinks", "sports_drinks"),
-        ("vouchers", "drink_vouchers"),
-        ("scraps", "voucher_scraps")
+        ("coin", "scout_coins"),
+        ("ball", "practice_balls"),
+        ("drink", "sports_drinks"),
+        ("voucher", "drink_vouchers"),
+        ("scrap", "voucher_scraps")
     ]
     lines = []
     for meta_key, attr_key in resource_keys:
         meta = ITEM_METADATA[meta_key]
         amount = data.get(attr_key, 0) if isinstance(data, dict) else getattr(data, attr_key, 0)
-        lines.append(f"{meta['emoji']} {meta['name']}: **{format_number(amount)}**")
+        lines.append(f"{meta['emoji']} {meta['plural']}: **{format_number(amount)}**")
 
     return "\n".join(lines)
 

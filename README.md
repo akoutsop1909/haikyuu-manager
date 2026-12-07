@@ -12,10 +12,11 @@ A multipurpose Discord bot featuring automated Japanese-to-English Twitter/X tra
 * 🔍 **Scout**: Card pulls & duplicate handling
 * 🏋️ **Train**: Card leveling & resonance upgrades
 * 📋 **Team**: Custom lineup management
+* ⚔️ **Match**: PvE match engine
 * 🚌 **Trip**: Tokyo training camp idle rewards
 
 **In Active Development:**
-* ⚔️ **Match**: PvE match engine
+* 🧹 Code cleaning
 * 📄 **JSON Data**: Card stats and boosts, and opponent files
 
 **Planned (Not Started):**
