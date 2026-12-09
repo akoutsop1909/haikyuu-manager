@@ -1,13 +1,14 @@
 import asyncio
 import discord
 
-from ui.utils import lock_view_ui, format_inventory_lines
-from engine.data_loader import CARDS_BY_ID, STARTER_PACK, ITEM_METADATA
 from database import register_user, claim_daily, claim_birthday, get_inventory
+from engine.data_loader import CARDS_BY_ID, STARTER_PACK, ITEM_METADATA
+from ui.utils import lock_view_ui, format_inventory_lines
 
 # Load item metadata shortcuts
 COIN_EMOJI = ITEM_METADATA["coin"]["emoji"]
 BALL_EMOJI = ITEM_METADATA["ball"]["emoji"]
+
 
 class UserHomeView(discord.ui.View):
     def __init__(self, user_id: int, check_registration: bool = True):
@@ -33,13 +34,13 @@ class UserHomeView(discord.ui.View):
 
         if is_new_user:
             welcome_text = (
-                f"Welcome to the club, **{interaction.user.display_name}**! "
-                f"Time to raise a powerhouse team and make it to the Nationals."
+                f"Welcome to the gym, **{interaction.user.display_name}**! "
+                f"Ready to build a powerhouse team and take on the Nationals?"
             )
         else:
             welcome_text = (
                 f"Welcome back to the gym, **{interaction.user.display_name}**! "
-                f"The team is counting on you today."
+                f"Ready to put in some solid work today?"
             )
 
         if daily.claimed:
@@ -85,11 +86,7 @@ class UserHomeView(discord.ui.View):
         if birthday and birthday.birthdays_tomorrow:
             names_str = "\n".join([f"• {name}" for name in birthday.birthdays_tomorrow])
             title = self._get_birthday_title(birthday.birthdays_tomorrow, "Tomorrow")
-            embed.add_field(
-                name=title,
-                value=names_str,
-                inline=False
-            )
+            embed.add_field(name=title, value=names_str, inline=False)
 
         if is_new_user:
             team_lines = "\n".join([
@@ -107,12 +104,7 @@ class UserHomeView(discord.ui.View):
                 inline=False
             )
 
-        embed.add_field(
-            name="Inventory",
-            value=format_inventory_lines(inventory),
-            inline=False
-        )
-
+        embed.add_field(name="Inventory", value=format_inventory_lines(inventory), inline=False)
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
         return embed
 
@@ -167,7 +159,6 @@ class UserHomeView(discord.ui.View):
         return f"{day_label}'s {suffix}"
 
     async def _navigate_to_screen(self, interaction: discord.Interaction, view_factory):
-        """Helper to eliminate repetition across screen navigation buttons."""
         await lock_view_ui(self, interaction)
         view, content, embed, attachments = await view_factory(interaction.user.id)
         await interaction.edit_original_response(content=content, embed=embed, view=view, attachments=attachments)

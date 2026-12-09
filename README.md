@@ -16,11 +16,10 @@ A multipurpose Discord bot featuring automated Japanese-to-English Twitter/X tra
 * 🚌 **Trip**: Tokyo training camp idle rewards
 
 **In Active Development:**
-* 🧹 Code cleaning
+* 👑 **TOTC**: Top of the Court mode
 * 📄 **JSON Data**: Card stats and boosts, and opponent files
 
 **Planned (Not Started):**
-* 👑 **TOTC**: Top of the Court mode
 * 🏆 **Tourneys**: Tournament systems
 * 🎴 **Collection**: Card browser
 * ❓ **Help**: In-bot guides

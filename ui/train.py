@@ -114,15 +114,15 @@ class TrainScreenView(BaseCardRosterView):
         self.add_item(btn_max)
 
         # Row 3: Resonance & Redeem Actions
-        btn_res = discord.ui.Button(label="+1 Resonance", style=discord.ButtonStyle.primary, row=3)
-        btn_redeem = discord.ui.Button(label=f"Redeem {DRINK_SINGULAR}", style=discord.ButtonStyle.secondary, emoji=DRINK_EMOJI, row=3)
+        btn_resonance = discord.ui.Button(label="+1 Resonance", style=discord.ButtonStyle.primary, row=3)
+        btn_redeem_drink = discord.ui.Button(label=f"Redeem {DRINK_SINGULAR}", style=discord.ButtonStyle.secondary, emoji=DRINK_EMOJI, row=3)
 
-        btn_res.disabled = is_max_resonance
-        btn_res.callback = self._handle_resonance
-        btn_redeem.callback = self._handle_redeem
+        btn_resonance.disabled = is_max_resonance
+        btn_resonance.callback = self._handle_resonance
+        btn_redeem_drink.callback = self._handle_redeem_drink
 
-        self.add_item(btn_res)
-        self.add_item(btn_redeem)
+        self.add_item(btn_resonance)
+        self.add_item(btn_redeem_drink)
 
         # Row 4: Navigation / Back Buttons
         btn_prev = discord.ui.Button(label="Prev", style=discord.ButtonStyle.secondary, emoji="◀️", row=4,
@@ -193,7 +193,7 @@ class TrainScreenView(BaseCardRosterView):
         await increase_resonance(self.user_id, self.selected_card_id)
         await self.update_screen(interaction, refresh_cards=True, refresh_inventory=True)
 
-    async def _handle_redeem(self, interaction: discord.Interaction):
+    async def _handle_redeem_drink(self, interaction: discord.Interaction):
         if self.inventory.drink_vouchers < REDEEM_VOUCHER_COST:
             await interaction.response.send_message(
                 f"❌ You need at least {VOUCHER_EMOJI} **{REDEEM_VOUCHER_COST}** {VOUCHER_PLURAL} to redeem **1** {DRINK_SINGULAR}!",

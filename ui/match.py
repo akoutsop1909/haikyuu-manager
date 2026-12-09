@@ -187,20 +187,19 @@ class MatchScreenView(BaseCardRosterView):
 
             for entry in res["match_log"]:
                 short_entry = shorten_log_names(entry)
-                candidate = short_entry if not lines else f"\n{short_entry}"
 
-                if current_len + len(candidate) + len(notice) > max_len:
+                if current_len + len(short_entry) + len(notice) > max_len:
                     lines.append(notice)
                     break
 
-                lines.append(candidate)
-                current_len += len(candidate)
+                lines.append(short_entry)
+                current_len += len(short_entry)
 
-            log_text = "".join(lines)
+            log_text = "\n".join(lines)
             embed.add_field(name="📜 Match Log", value=log_text, inline=False)
 
-        else:
-            # State 3: Lineup Selection & Card Preview (Default Fallthrough)
+        # State 3: Lineup Selection & Card Preview
+        elif self.state == "lineup_select":
             filtered_cards = self.get_filtered_cards()
             target_card = self._get_target_card(filtered_cards)
 
@@ -241,15 +240,15 @@ class MatchScreenView(BaseCardRosterView):
             self.add_item(btn_challenge)
 
             btn_refresh = discord.ui.Button(label=f"Refresh ({self.inventory.match_refreshes})", style=discord.ButtonStyle.primary,
-                emoji="🔄", row=1, disabled=(self.inventory.match_refreshes == 0))
+                                            emoji="🔄", row=1, disabled=(self.inventory.match_refreshes == 0))
             btn_refresh.callback = self._handle_refresh
             self.add_item(btn_refresh)
 
             # Row 2: Redeem Drink Voucher & Back buttons
-            btn_redeem = discord.ui.Button(label=f"Redeem {VOUCHER_SINGULAR}", style=discord.ButtonStyle.secondary,
-                emoji=VOUCHER_EMOJI, row=2)
-            btn_redeem.callback = self._handle_redeem
-            self.add_item(btn_redeem)
+            btn_redeem_voucher = discord.ui.Button(label=f"Redeem {VOUCHER_SINGULAR}", style=discord.ButtonStyle.secondary,
+                                           emoji=VOUCHER_EMOJI, row=2)
+            btn_redeem_voucher.callback = self._handle_redeem_voucher
+            self.add_item(btn_redeem_voucher)
 
             btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=2)
             btn_back.callback = self._handle_back
@@ -270,15 +269,15 @@ class MatchScreenView(BaseCardRosterView):
             self.add_item(CardSelectMenu(page_cards, self.selected_card_id, page_info, row=1))
 
             # Row 2: Pre-Match Action Buttons (Play & Back to Match Menu)
-            btn_play = discord.ui.Button(label=f"Play Match ({self.inventory.match_passes})", style=discord.ButtonStyle.success,
-                emoji=PASS_EMOJI, row=2, disabled=not (is_lineup_complete and has_enough_passes))
+            btn_play_match = discord.ui.Button(label=f"Play Match ({self.inventory.match_passes})", style=discord.ButtonStyle.success,
+                                         emoji=PASS_EMOJI, row=2, disabled=not (is_lineup_complete and has_enough_passes))
 
             btn_back_match = discord.ui.Button(label="Back to Match Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=2)
 
-            btn_play.callback = self._handle_play
+            btn_play_match.callback = self._handle_play_match
             btn_back_match.callback = self._handle_back_to_opponent
 
-            self.add_item(btn_play)
+            self.add_item(btn_play_match)
             self.add_item(btn_back_match)
 
         elif self.state == "match_results":
@@ -333,7 +332,7 @@ class MatchScreenView(BaseCardRosterView):
         new_opponent = await get_or_create_opponent(self.user_id, self.selected_difficulty, force_regenerate=True)
         await self.update_screen(interaction, opponent=new_opponent)
 
-    async def _handle_redeem(self, interaction: discord.Interaction):
+    async def _handle_redeem_voucher(self, interaction: discord.Interaction):
         if self.inventory.voucher_scraps < SCRAP_COST:
             await interaction.response.send_message(
                 f"❌ You need at least {SCRAP_EMOJI} **{SCRAP_COST}** {SCRAP_NAME} to redeem **1** {VOUCHER_SINGULAR}!",
@@ -345,7 +344,7 @@ class MatchScreenView(BaseCardRosterView):
         await redeem_voucher(self.user_id)
         await self.update_screen(interaction)
 
-    async def _handle_play(self, interaction: discord.Interaction):
+    async def _handle_play_match(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
         team_data = self.lineups.get(self.selected_lineup_index, {})
         _, opp_cards_list, opp_slot_to_id = self._get_unpacked_opponent()

@@ -57,7 +57,7 @@ class TripSquadSelectMenu(discord.ui.Select):
         view = self.view
         await lock_view_ui(view, interaction)
         view.current_squad_number = int(self.values[0])
-        view.is_clearing_squad_confirmation = False
+        view.is_clearing_confirmation = False
         view.is_slot_selection_mode = False
         await view.update_screen(interaction)
 
@@ -133,7 +133,7 @@ class TripScreenView(BaseCardRosterView):
         )
         return squad_str + warning_str + reward_preview
 
-    def build_embed(self, filtered_cards: list[dict] | None = None, rewards=None,) -> discord.Embed:
+    def build_embed(self, filtered_cards: list[dict] | None = None, rewards = None) -> discord.Embed:
         # State 1: Active Trip
         if self.is_active_trip:
             squad_name = self._get_current_squad_name()
@@ -326,13 +326,13 @@ class TripScreenView(BaseCardRosterView):
             # Row 3: Slot Buttons 1 to 3
             for i in range(1, 4):
                 btn_slot = discord.ui.Button(label=f"Slot {i}", style=discord.ButtonStyle.primary, row=3)
-                btn_slot.callback = self._create_slot_callback(i)
+                btn_slot.callback = lambda inter, idx=i: self._handle_select_slot(inter, idx)
                 self.add_item(btn_slot)
 
             # Row 4: Slot Buttons 4 & 5 and Cancel Button
             for i in range(4, TOKYO_TRIP_MAX_PLAYERS + 1):
                 btn_slot = discord.ui.Button(label=f"Slot {i}", style=discord.ButtonStyle.primary, row=4)
-                btn_slot.callback = self._create_slot_callback(i)
+                btn_slot.callback = lambda inter, idx=i: self._handle_select_slot(inter, idx)
                 self.add_item(btn_slot)
 
             btn_cancel = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary, emoji="❌", row=4)
@@ -385,14 +385,11 @@ class TripScreenView(BaseCardRosterView):
         self.is_slot_selection_mode = True
         await self.update_screen(interaction)
 
-    def _create_slot_callback(self, slot_index: int):
-        async def callback(interaction: discord.Interaction):
-            await lock_view_ui(self, interaction)
-            slot_key = f"slot_{slot_index}"
-            await add_to_trip_squad(self.user_id, self.current_squad_number, slot_key, self.selected_card_id)
-            await self.update_screen(interaction, fetch_db=True)
-
-        return callback
+    async def _handle_select_slot(self, interaction: discord.Interaction, slot_index: int):
+        await lock_view_ui(self, interaction)
+        slot_key = f"slot_{slot_index}"
+        await add_to_trip_squad(self.user_id, self.current_squad_number, slot_key, self.selected_card_id)
+        await self.update_screen(interaction, fetch_db=True)
 
     async def _handle_cancel_slot_selection(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)

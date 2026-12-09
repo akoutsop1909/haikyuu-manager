@@ -93,7 +93,7 @@ class TeamScreenView(BaseCardRosterView):
 
     def _setup_components(self):
         _, page_cards, max_pages, page_info = self._setup_pagination()
-        self._target_card  = self._get_target_card()
+        self._target_card = self._get_target_card()
         self._card_availability = self._check_card_availability(self._target_card)
         lineup_names_map = {i: data.get("lineup_name", DEFAULT_LINEUP_NAME.format(i)) for i, data in self.lineups.items()}
         team_data = self.lineups.get(self.selected_lineup_index, {})
@@ -165,8 +165,8 @@ class TeamScreenView(BaseCardRosterView):
                                               row=3, disabled=is_unavailable)
 
                 prefix = "middle_blocker" if pos == "MB" else "wing_spiker"
-                btn_slot1.callback = self._create_slot_callback(f"{prefix}_1")
-                btn_slot2.callback = self._create_slot_callback(f"{prefix}_2")
+                btn_slot1.callback = lambda i, s=f"{prefix}_1": self._handle_select_slot(i, s)
+                btn_slot2.callback = lambda i, s=f"{prefix}_2": self._handle_select_slot(i, s)
 
                 self.add_item(btn_slot1)
                 self.add_item(btn_slot2)
@@ -178,7 +178,7 @@ class TeamScreenView(BaseCardRosterView):
                 btn_slot = discord.ui.Button(label=f"Add to {pos_display}", style=discord.ButtonStyle.primary,
                                              emoji="📌", row=3, disabled=is_unavailable)
 
-                btn_slot.callback = self._create_slot_callback(slot_name)
+                btn_slot.callback = lambda i, s=slot_name: self._handle_select_slot(i, s)
                 self.add_item(btn_slot)
 
             # Row 4: Pinch Server management and Cancel
@@ -188,7 +188,7 @@ class TeamScreenView(BaseCardRosterView):
                                                  disabled=not has_pinch_server)
             btn_cancel = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary, emoji="❌", row=4)
 
-            btn_add_pinch.callback = self._create_slot_callback("pinch_server")
+            btn_add_pinch.callback = lambda i, s="pinch_server": self._handle_select_slot(i, s)
             btn_remove_pinch.callback = self._handle_remove_pinch
             btn_cancel.callback = self._handle_cancel_slot_selection
 
@@ -218,13 +218,10 @@ class TeamScreenView(BaseCardRosterView):
         self.is_slot_selection_mode = True
         await self.update_screen(interaction)
 
-    def _create_slot_callback(self, slot_name: str):
-        async def callback(interaction: discord.Interaction):
-            await lock_view_ui(self, interaction)
-            await add_to_lineup(self.user_id, self.selected_lineup_index, slot_name, self.selected_card_id)
-            await self.update_screen(interaction, refresh_lineups=True)
-
-        return callback
+    async def _handle_select_slot(self, interaction: discord.Interaction, slot_name: str):
+        await lock_view_ui(self, interaction)
+        await add_to_lineup(self.user_id, self.selected_lineup_index, slot_name, self.selected_card_id)
+        await self.update_screen(interaction, refresh_lineups=True)
 
     async def _handle_cancel_slot_selection(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
