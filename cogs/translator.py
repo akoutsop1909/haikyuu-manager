@@ -113,7 +113,7 @@ def enhance_tweet_formatting(text: str) -> str:
     if not text:
         return ""
 
-    # Strip accidental code blocks, blockquotes, and lone structual artifacts
+    # Strip accidental code blocks, blockquotes, and lone structural artifacts
     text = re.sub(r"^[ \t]*```[a-zA-Z0-9_-]*[ \t]*\r?\n?", "", text, flags=re.MULTILINE)
     text = re.sub(r"\r?\n?[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE)
     text = re.sub(r"^(?:>[ \t]*|[ \t]*[*•\->][ \t]*)$", "", text, flags=re.MULTILINE).strip()
@@ -140,9 +140,13 @@ def enhance_tweet_formatting(text: str) -> str:
         tweet_body = tweet_body.strip()
         image_text = image_text.replace("\r\n", "\n").strip()
 
-        # Normalize bullets, strip bold inside bullets, then format sub-headers & slot lines
-        image_text = re.sub(r"^[ \t]*[•◦\-*]\s+", "• ", image_text, flags=re.MULTILINE)
-        image_text = re.sub(r"^(• [^\n]*)$", lambda m: m.group(1).replace("**", ""), image_text, flags=re.MULTILINE)
+        # Normalize bullets and strip bold markers inside bullet lines in one pass
+        image_text = re.sub(
+            r"^[ \t]*[•◦\-*]\s+([^\n]*)$",
+            lambda m: "• " + m.group(1).replace("**", ""),
+            image_text, flags=re.MULTILINE)
+
+        # Format sub-headers, colon labels, and Slot II/IV/VI lines
         image_text = re.sub(
             r"^(?:•[ \t]*)?\*{0,2}(Recommended Main (?:Stats|Effects):?)\*{0,2}[ \t]*$",
             r"*\1*", image_text, flags=re.MULTILINE | re.IGNORECASE)
@@ -151,38 +155,40 @@ def enhance_tweet_formatting(text: str) -> str:
             r"**\1**", image_text, flags=re.MULTILINE)
         image_text = re.sub(
             r"^•[ \t]*(?:Part|Slot)?\s*(?:II|IV|VI)(?:\s*Slot)?:.*$",
-            lambda m: re.sub(r"\[([^\]]+)\]", r"\1", m.group(0)), image_text, flags=re.MULTILINE)
+            lambda m: re.sub(r"\[([^\]]+)\]", r"\1", m.group(0)),
+            image_text, flags=re.MULTILINE)
 
         raw_lines = [ln for ln in image_text.splitlines() if ln.strip()]
 
-        # Find bullet index ranges (start_idx, end_idx) that contain at least one long bullet
-        spaced_ranges: list[tuple[int, int]] = []
+        def is_full_bold(raw_line: str) -> bool:
+            s = raw_line.strip()
+            return bool(re.fullmatch(r"\*\*[^*\n]+\*\*", s))
+
+        # Mark bullet lines that belong to a multi-bullet run containing at least one >200-char bullet
+        spaced_bullet_indices: set[int] = set()
         i = 0
         while i < len(raw_lines):
             if raw_lines[i].startswith("• "):
                 start = i
                 while i < len(raw_lines) and raw_lines[i].startswith("• "):
                     i += 1
-                end = i
-                if (end - start) > 1 and any(len(ln) > 200 for ln in raw_lines[start:end]):
-                    spaced_ranges.append((start, end))
+                if (i - start) > 1 and any(len(ln) > 200 for ln in raw_lines[start:i]):
+                    spaced_bullet_indices.update(range(start, i - 1))
             else:
                 i += 1
 
-        # Emit lines with a blank line before non-bullet headers and between long bullet runs
         formatted_lines: list[str] = []
         for idx, line in enumerate(raw_lines):
             is_bullet = line.startswith("• ")
 
             if not is_bullet and formatted_lines and formatted_lines[-1] != "":
                 prev_non_empty = formatted_lines[-1]
-                if not is_header(prev_non_empty):
+                if not is_header(prev_non_empty) or (is_full_bold(prev_non_empty) and is_full_bold(line)):
                     formatted_lines.append("")
 
             formatted_lines.append(line)
 
-            in_spaced_run = any(start <= idx < end - 1 for start, end in spaced_ranges)
-            if in_spaced_run:
+            if idx in spaced_bullet_indices:
                 formatted_lines.append("")
 
         image_text = "\n".join(formatted_lines)
@@ -218,14 +224,19 @@ def enhance_tweet_formatting(text: str) -> str:
     tweet_body = re.sub(r"(?<!^)\n*(?=※)", "\n\n", tweet_body, flags=re.MULTILINE)
     tweet_body = re.sub(r"(^※[^\n]*)\n+(?=※)", r"\1\n", tweet_body, flags=re.MULTILINE)
 
-    # Remove trailing t.co links first so they don't block hashtag detection
-    tweet_body = re.sub(r"(?:[ \t]+|\n+)https?://t\.co/\S+\s*$", "", tweet_body).rstrip()
+    lines = tweet_body.splitlines()
+
+    # Drop trailing empty lines and strip any trailing t.co URL on the final line
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines:
+        lines[-1] = re.sub(r"(?:[ \t]+)?https?://t\.co/\S+\s*$", "", lines[-1]).rstrip()
+        if not lines[-1]:
+            lines.pop()
 
     # Collect trailing standalone hashtag lines from the bottom of tweet_body
-    lines = tweet_body.splitlines()
     trailing_tags: list[str] = []
     while lines and re.fullmatch(r"(?:#[^\s#]+\s*)+", lines[-1].strip()):
-        # Split in case Gemini already grouped two tags onto one trailing line
         tags_on_line = lines.pop().strip().split()
         trailing_tags.extend(reversed(tags_on_line))
 
