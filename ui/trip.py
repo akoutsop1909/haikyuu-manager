@@ -73,8 +73,8 @@ class TripScreenView(BaseCardRosterView):
         self.current_squad_number = 1
         self.all_user_cards = all_user_cards  # Full card list for unlock checks & squad slot lookups
         self.assigned_card_ids = assigned_card_ids
-        self.has_met_requirement = has_met_requirement
         self.has_full_lineup = has_full_lineup
+        self.has_met_requirement = has_met_requirement
         self.trip_start = trip_start
         self._active_rewards = None
         self.is_active_trip = is_active_trip
@@ -93,8 +93,8 @@ class TripScreenView(BaseCardRosterView):
             selected_card_id=selected_card_id,
             is_active_trip=data["is_active_trip"],
             trip_start=data.get("trip_start"),
-            has_full_lineup=data.get("has_full_lineup", False),
-            has_met_requirement=data.get("has_met_requirement", False),
+            has_full_lineup=data["has_full_lineup"],
+            has_met_requirement=data["has_met_requirement"],
             trip_squads=data["trip_squads"],
             assigned_card_ids=data["assigned_card_ids"]
         )
@@ -266,9 +266,9 @@ class TripScreenView(BaseCardRosterView):
         filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
         squad_names_map = {num: data.get("squad_name", DEFAULT_SQUAD_NAME.format(num)) for num, data in self.trip_squads.items()}
         squad_data = self.trip_squads.get(self.current_squad_number, {})
-        is_squad_empty = all(not squad_data.get(f"slot_{i}") for i in range(1, TOKYO_TRIP_MAX_PLAYERS + 1))
-
         info = self._get_squad_validation_info()
+
+        is_squad_empty = all(not squad_data.get(f"slot_{i}") for i in range(1, TOKYO_TRIP_MAX_PLAYERS + 1))
         is_send_disabled = is_squad_empty or info["has_exhausted"] or info["has_lineup_conflict"]
 
         # Row 0: Tokyo Squad Dropdown
@@ -349,9 +349,8 @@ class TripScreenView(BaseCardRosterView):
             self.all_user_cards = data["all_user_cards"]
             self.is_active_trip = data["is_active_trip"]
             self.trip_start = data.get("trip_start")
-            if not self.is_active_trip:
-                self.has_full_lineup = data["has_full_lineup"]
-                self.has_met_requirement = data["has_met_requirement"]
+            self.has_full_lineup = data["has_full_lineup"]
+            self.has_met_requirement = data["has_met_requirement"]
             self.assigned_card_ids = data["assigned_card_ids"]
             self.trip_squads = data["trip_squads"]
 
@@ -445,6 +444,8 @@ class TripScreenView(BaseCardRosterView):
                 "all_user_cards": user_cards,
                 "is_active_trip": True,
                 "trip_start": trip_start,
+                "has_full_lineup": True,
+                "has_met_requirement": True,
                 "trip_squads": trip_squads,
                 "assigned_card_ids": set()
             }
@@ -539,7 +540,7 @@ class TripScreenView(BaseCardRosterView):
             attachments = [banner_file] if banner_file else []
         else:
             target_card = self._get_target_card(filtered_cards)
-            image_file = get_card_image_file(target_card) if target_card else None
+            image_file = get_card_image_file(target_card)
             attachments = [image_file] if image_file else []
 
         return content, embed, attachments
