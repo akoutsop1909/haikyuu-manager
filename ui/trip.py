@@ -76,6 +76,7 @@ class TripScreenView(BaseCardRosterView):
         self.has_met_requirement = has_met_requirement
         self.has_full_lineup = has_full_lineup
         self.trip_start = trip_start
+        self._active_rewards = None
         self.is_active_trip = is_active_trip
         self.is_slot_selection_mode = False
         self.is_early_claim_confirmation = False
@@ -92,8 +93,8 @@ class TripScreenView(BaseCardRosterView):
             selected_card_id=selected_card_id,
             is_active_trip=data["is_active_trip"],
             trip_start=data.get("trip_start"),
-            has_full_lineup=data["has_full_lineup"],
-            has_met_requirement=data["has_met_requirement"],
+            has_full_lineup=data.get("has_full_lineup", False),
+            has_met_requirement=data.get("has_met_requirement", False),
             trip_squads=data["trip_squads"],
             assigned_card_ids=data["assigned_card_ids"]
         )
@@ -120,13 +121,13 @@ class TripScreenView(BaseCardRosterView):
         warning_str = f"\n\n⚠️ *Some squad players are {' or '.join(warnings)}! Clear or swap them out before sending.*" if warnings else ""
 
         rewards = calculate_tokyo_trip_rewards(PREVIEW_TRIP_START, squad_info["selected_cards"])
-
         reward_preview = (
             f"\n\n**Trip Rules & Rewards:**\n"
             f"• Rewards per Rarity:\n"
             f"  ▫️ R: +{R_R['scout_coins']} {COIN_EMOJI}   +{R_R['practice_balls']} {BALL_EMOJI}\n"
             f"  ▫️ SR: +{SR_R['scout_coins']} {COIN_EMOJI}   +{SR_R['practice_balls']} {BALL_EMOJI}\n"
-            f"• Rewards (every {INTERVAL_HOURS}h, max {rewards.max_milestones}): +{rewards.coins_per_milestone:,} {COIN_EMOJI}   +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
+            f"• Rewards (every {INTERVAL_HOURS}h, max {rewards.max_milestones}): "
+            f"+{rewards.coins_per_milestone:,} {COIN_EMOJI}   +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
             f"• Max Duration Bonus ({MAX_DURATION_HOURS}h): +{MAX_DURATION_BONUS_VOUCHERS} {VOUCHER_EMOJI}\n"
             f"• Exhaustion: {EXHAUSTION_HOURS}h upon claim\n"
             f"*(Note: Lineup and exhausted players are hidden)*"
@@ -238,16 +239,18 @@ class TripScreenView(BaseCardRosterView):
 
                 btn_confirm_early_claim.callback = self._confirm_early_claim_action
                 btn_cancel_early_claim.callback = self._cancel_early_claim_action
+
                 self.add_item(btn_confirm_early_claim)
                 self.add_item(btn_cancel_early_claim)
 
             else:
                 btn_claim = discord.ui.Button(label="Claim Rewards", style=discord.ButtonStyle.success, emoji="🎁", row=0)
-                btn_claim.callback = self._handle_claim_rewards
-                self.add_item(btn_claim)
-
                 btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
+
+                btn_claim.callback = self._handle_claim_rewards
                 btn_back.callback = self._handle_back
+
+                self.add_item(btn_claim)
                 self.add_item(btn_back)
 
             return
@@ -346,8 +349,9 @@ class TripScreenView(BaseCardRosterView):
             self.all_user_cards = data["all_user_cards"]
             self.is_active_trip = data["is_active_trip"]
             self.trip_start = data.get("trip_start")
-            self.has_full_lineup = data["has_full_lineup"]
-            self.has_met_requirement = data["has_met_requirement"]
+            if not self.is_active_trip:
+                self.has_full_lineup = data["has_full_lineup"]
+                self.has_met_requirement = data["has_met_requirement"]
             self.assigned_card_ids = data["assigned_card_ids"]
             self.trip_squads = data["trip_squads"]
 
@@ -357,10 +361,9 @@ class TripScreenView(BaseCardRosterView):
 
     async def _handle_claim_rewards(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
-        rewards = calculate_tokyo_trip_rewards(self.trip_start, self.user_cards)
 
         # Trigger confirmation if max duration has not been reached yet
-        if rewards.max_duration_ts is not None:
+        if self._active_rewards.max_duration_ts is not None:
             self.is_early_claim_confirmation = True
             await self.update_screen(interaction)
             return
@@ -442,8 +445,6 @@ class TripScreenView(BaseCardRosterView):
                 "all_user_cards": user_cards,
                 "is_active_trip": True,
                 "trip_start": trip_start,
-                "has_full_lineup": True,
-                "has_met_requirement": True,
                 "trip_squads": trip_squads,
                 "assigned_card_ids": set()
             }
@@ -521,15 +522,15 @@ class TripScreenView(BaseCardRosterView):
 
     def _get_screen_payload(self) -> tuple[str | None, discord.Embed, list[discord.File]]:
         filtered_cards = self.get_filtered_cards()
-        active_rewards = calculate_tokyo_trip_rewards(self.trip_start, self.user_cards) if self.is_active_trip else None
+        self._active_rewards = calculate_tokyo_trip_rewards(self.trip_start, self.user_cards) if self.is_active_trip else None
         squad_info = self._get_squad_validation_info() if not self.is_active_trip and filtered_cards else None
 
         content = self.build_content(filtered_cards, squad_info=squad_info)
-        embed = self.build_embed(filtered_cards, rewards=active_rewards)
+        embed = self.build_embed(filtered_cards, rewards=self._active_rewards)
 
         if self.is_active_trip or not filtered_cards:
             banner_key = "tokyo_trip"
-            if active_rewards and active_rewards.max_duration_ts is None:
+            if self._active_rewards and self._active_rewards.max_duration_ts is None:
                 banner_key = "tokyo_trip_complete"
 
             banner_file = get_banner_file(banner_key)
@@ -538,7 +539,7 @@ class TripScreenView(BaseCardRosterView):
             attachments = [banner_file] if banner_file else []
         else:
             target_card = self._get_target_card(filtered_cards)
-            image_file = get_card_image_file(target_card)
+            image_file = get_card_image_file(target_card) if target_card else None
             attachments = [image_file] if image_file else []
 
         return content, embed, attachments

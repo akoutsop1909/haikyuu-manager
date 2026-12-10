@@ -382,8 +382,9 @@ class LineupSelectMenu(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         await lock_view_ui(self.view, interaction)
         self.view.selected_lineup_index = int(self.values[0])
-        if hasattr(self.view, "is_clearing_confirmation"):
-            self.view.is_clearing_confirmation = False
+        for attr in ("is_clearing_confirmation", "is_slot_selection_mode"):
+            if hasattr(self.view, attr):
+                setattr(self.view, attr, False)
         await self.view.update_screen(interaction)
 
 class BaseCardRosterView(discord.ui.View):

@@ -113,7 +113,7 @@ class MatchScreenView(BaseCardRosterView):
         # State 1: Opponent Selection
         if self.state == "opponent_select":
             diff_emoji = DIFFICULTY_EMOJIS[self.selected_difficulty]
-            lineup, cards_list, slot_to_id = self._get_unpacked_opponent()
+            lineup, cards_list, _ = self._get_unpacked_opponent()
             ctx = self._get_opponent_team_context()
 
             synergy_val = f"{ctx['active_synergy_school']}" if ctx['active_synergy_school'] else "None"
@@ -181,7 +181,7 @@ class MatchScreenView(BaseCardRosterView):
             )
 
             max_len = 1024
-            notice = "\n*(...earlier rallies truncated)*"
+            notice = "\n*(...later rallies truncated)*"
             lines: list[str] = []
             current_len = 0
 
@@ -207,12 +207,7 @@ class MatchScreenView(BaseCardRosterView):
                 return None
 
             team_data = self.lineups.get(self.selected_lineup_index, {})
-
-            boosted_stats_map = (
-                self._render_boosted_stats
-                if self._render_boosted_stats is not None
-                else apply_lineup_boosts(team_data, self.user_cards)
-            )
+            boosted_stats_map = self._render_boosted_stats
 
             target_slot = next((slot for slot, cid in team_data.items() if cid == target_card["id"]), None)
             card_stats = boosted_stats_map.get(target_slot, target_card["scaled_stats"])
@@ -236,30 +231,29 @@ class MatchScreenView(BaseCardRosterView):
 
             # Row 1: Challenge & Refresh buttons
             btn_challenge = discord.ui.Button(label="Challenge", style=discord.ButtonStyle.success, row=1)
-            btn_challenge.callback = self._handle_challenge
-            self.add_item(btn_challenge)
-
             btn_refresh = discord.ui.Button(label=f"Refresh ({self.inventory.match_refreshes})", style=discord.ButtonStyle.primary,
                                             emoji="🔄", row=1, disabled=(self.inventory.match_refreshes == 0))
+
+            btn_challenge.callback = self._handle_challenge
             btn_refresh.callback = self._handle_refresh
+
+            self.add_item(btn_challenge)
             self.add_item(btn_refresh)
 
             # Row 2: Redeem Drink Voucher & Back buttons
             btn_redeem_voucher = discord.ui.Button(label=f"Redeem {VOUCHER_SINGULAR}", style=discord.ButtonStyle.secondary,
                                            emoji=VOUCHER_EMOJI, row=2)
-            btn_redeem_voucher.callback = self._handle_redeem_voucher
-            self.add_item(btn_redeem_voucher)
-
             btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=2)
+
+            btn_redeem_voucher.callback = self._handle_redeem_voucher
             btn_back.callback = self._handle_back
+
+            self.add_item(btn_redeem_voucher)
             self.add_item(btn_back)
 
         elif self.state == "lineup_select":
             filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
             lineup_names_map = {i: data.get("lineup_name", DEFAULT_LINEUP_NAME.format(i)) for i, data in self.lineups.items()}
-
-            team_data = self.lineups.get(self.selected_lineup_index, {})
-            is_lineup_complete = all(team_data.get(slot) for slot in STARTING_SLOTS)
             has_enough_passes = self.inventory.match_passes >= PASS_COST
 
             # Row 0: Lineup Selector
@@ -270,8 +264,7 @@ class MatchScreenView(BaseCardRosterView):
 
             # Row 2: Pre-Match Action Buttons (Play & Back to Match Menu)
             btn_play_match = discord.ui.Button(label=f"Play Match ({self.inventory.match_passes})", style=discord.ButtonStyle.success,
-                                         emoji=PASS_EMOJI, row=2, disabled=not (is_lineup_complete and has_enough_passes))
-
+                                               emoji=PASS_EMOJI, row=2, disabled=not has_enough_passes)
             btn_back_match = discord.ui.Button(label="Back to Match Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=2)
 
             btn_play_match.callback = self._handle_play_match
@@ -283,9 +276,9 @@ class MatchScreenView(BaseCardRosterView):
         elif self.state == "match_results":
             # Row 0: Post-Match Actions (Play Again & Back to Main Menu)
             btn_play_again = discord.ui.Button(label="Play Again", style=discord.ButtonStyle.success, emoji="⚔️", row=0)
-            btn_play_again.callback = self._handle_play_again
-
             btn_back_menu = discord.ui.Button(label="Back to Main Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
+
+            btn_play_again.callback = self._handle_play_again
             btn_back_menu.callback = self._handle_back
 
             self.add_item(btn_play_again)
@@ -294,19 +287,26 @@ class MatchScreenView(BaseCardRosterView):
     async def update_screen(
         self,
         interaction: discord.Interaction,
+        refresh_inventory: bool = False,
         refresh_opponent: bool = False,
-        opponent: dict | None = None,
+        opponent: dict | None = None
     ):
+        need_inventory_fetch = refresh_inventory
         need_opponent_fetch = opponent is None and (refresh_opponent or not self.current_opponent)
+        fallback_opponent = opponent if opponent is not None else self.current_opponent
 
-        if need_opponent_fetch:
+        if need_inventory_fetch and need_opponent_fetch:
             self.inventory, next_opponent = await asyncio.gather(
                 get_inventory(self.user_id),
                 get_or_create_opponent(self.user_id, self.selected_difficulty),
             )
-        else:
+        elif need_inventory_fetch:
             self.inventory = await get_inventory(self.user_id)
-            next_opponent = opponent if opponent is not None else self.current_opponent
+            next_opponent = fallback_opponent
+        elif need_opponent_fetch:
+            next_opponent = await get_or_create_opponent(self.user_id, self.selected_difficulty)
+        else:
+            next_opponent = fallback_opponent
 
         if next_opponent is not self.current_opponent:
             self._set_opponent(next_opponent)
@@ -330,7 +330,7 @@ class MatchScreenView(BaseCardRosterView):
         await lock_view_ui(self, interaction)
         await consume_match_refresh(self.user_id)
         new_opponent = await get_or_create_opponent(self.user_id, self.selected_difficulty, force_regenerate=True)
-        await self.update_screen(interaction, opponent=new_opponent)
+        await self.update_screen(interaction, refresh_inventory=True, opponent=new_opponent)
 
     async def _handle_redeem_voucher(self, interaction: discord.Interaction):
         if self.inventory.voucher_scraps < SCRAP_COST:
@@ -342,9 +342,17 @@ class MatchScreenView(BaseCardRosterView):
 
         await lock_view_ui(self, interaction)
         await redeem_voucher(self.user_id)
-        await self.update_screen(interaction)
+        await self.update_screen(interaction, refresh_inventory=True)
 
     async def _handle_play_match(self, interaction: discord.Interaction):
+        team_data = self.lineups.get(self.selected_lineup_index, {})
+        if not all(team_data.get(slot) for slot in STARTING_SLOTS):
+            await interaction.response.send_message(
+                f"❌ Fill all **{len(STARTING_SLOTS)}** starting positions on this lineup before starting a match!",
+                ephemeral=True,
+            )
+            return
+
         await lock_view_ui(self, interaction)
         team_data = self.lineups.get(self.selected_lineup_index, {})
         _, opp_cards_list, opp_slot_to_id = self._get_unpacked_opponent()
@@ -364,7 +372,7 @@ class MatchScreenView(BaseCardRosterView):
 
         self.state = "match_results"
         self.selected_card_id = None
-        await self.update_screen(interaction)
+        await self.update_screen(interaction, refresh_inventory=True)
 
     async def _handle_play_again(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)

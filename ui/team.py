@@ -47,7 +47,6 @@ class TeamScreenView(BaseCardRosterView):
                  lineups: dict[int, dict] = None):
         super().__init__(user_id, user_cards, selected_card_id)
         self.selected_lineup_index = 1
-        self._last_lineup_index = self.selected_lineup_index  # Track lineup changes in update_screen
         self.lineups = lineups or {}
         self._card_availability = None
         self._target_card = None
@@ -199,11 +198,6 @@ class TeamScreenView(BaseCardRosterView):
     async def update_screen(self, interaction: discord.Interaction, refresh_lineups: bool = False):
         if refresh_lineups:
             self.lineups = await get_lineups(self.user_id)
-
-        if self.selected_lineup_index != self._last_lineup_index:
-            self.is_slot_selection_mode = False
-            self.is_clearing_confirmation = False
-            self._last_lineup_index = self.selected_lineup_index
 
         self._setup_components()
         content, embed, attachments = self._get_screen_payload()
