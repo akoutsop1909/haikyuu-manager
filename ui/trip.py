@@ -72,7 +72,10 @@ class TripScreenView(BaseCardRosterView):
         self.trip_squads = trip_squads or {}
         self.current_squad_number = 1
         self.all_user_cards = all_user_cards  # Full card list for unlock checks & squad slot lookups
+        self._all_cards_by_id = {c["id"]: c for c in (self.all_user_cards or [])}  # O(1) full-roster lookup; refreshed only on full DB reload
         self.assigned_card_ids = assigned_card_ids
+        self._filtered_cards_cache: list[dict] = []
+        self._squad_info_cache: dict | None = None
         self.has_full_lineup = has_full_lineup
         self.has_met_requirement = has_met_requirement
         self.trip_start = trip_start
@@ -105,8 +108,8 @@ class TripScreenView(BaseCardRosterView):
         cards = super().get_filtered_cards()
         return [c for c in cards if c.get("rarity") in ALLOWED_RARITIES]
 
-    def build_content(self, filtered_cards: list[dict] | None = None, squad_info: dict | None = None) -> str | None:
-        if self.is_active_trip or not filtered_cards:
+    def build_content(self, squad_info: dict | None = None) -> str | None:
+        if self.is_active_trip or not squad_info:
             return None
 
         squad_name = self._get_current_squad_name()
@@ -209,8 +212,8 @@ class TripScreenView(BaseCardRosterView):
                 ),
             )
 
-        # State 4: No available filtered cards left
-        elif not filtered_cards:
+        # State 4: No available players at all across any position
+        elif not self.user_cards:
             embed = discord.Embed(
                 title="⚠️ No Players Available",
                 description=(
@@ -229,7 +232,8 @@ class TripScreenView(BaseCardRosterView):
 
     def _setup_components(self):
         self.clear_items()
-        filtered_cards = self.get_filtered_cards()
+        self._filtered_cards_cache = []
+        self._squad_info_cache = None
 
         # State 1: Active Trip
         if self.is_active_trip:
@@ -242,7 +246,6 @@ class TripScreenView(BaseCardRosterView):
 
                 self.add_item(btn_confirm_early_claim)
                 self.add_item(btn_cancel_early_claim)
-
             else:
                 btn_claim = discord.ui.Button(label="Claim Rewards", style=discord.ButtonStyle.success, emoji="🎁", row=0)
                 btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
@@ -252,23 +255,27 @@ class TripScreenView(BaseCardRosterView):
 
                 self.add_item(btn_claim)
                 self.add_item(btn_back)
-
             return
 
-        # States 2, 3, & 4: Locked, Incomplete Lineup, or No Available Cards
-        if not self.has_met_requirement or not self.has_full_lineup or not filtered_cards:
+        # States 2, 3 & 4: Locked, incomplete lineup, or no available players
+        if not self.has_met_requirement or not self.has_full_lineup or not self.user_cards:
             btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
             btn_back.callback = self._handle_back
             self.add_item(btn_back)
             return
 
         # State 5: Normal Squad Building UI
-        filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
-        squad_names_map = {num: data.get("squad_name", DEFAULT_SQUAD_NAME.format(num)) for num, data in self.trip_squads.items()}
-        squad_data = self.trip_squads.get(self.current_squad_number, {})
-        info = self._get_squad_validation_info()
+        available_positions = {c.get("position") for c in self.user_cards if c.get("position")}
+        if self.selected_position != "ALL" and self.selected_position not in available_positions:
+            self.selected_position = "ALL"
 
-        is_squad_empty = all(not squad_data.get(f"slot_{i}") for i in range(1, TOKYO_TRIP_MAX_PLAYERS + 1))
+        filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
+        self._filtered_cards_cache = filtered_cards
+        self._squad_info_cache = self._get_squad_validation_info()
+        info = self._squad_info_cache
+
+        squad_names_map = {num: data.get("squad_name", DEFAULT_SQUAD_NAME.format(num)) for num, data in self.trip_squads.items()}
+        is_squad_empty = info["is_empty"]
         is_send_disabled = is_squad_empty or info["has_exhausted"] or info["has_lineup_conflict"]
 
         # Row 0: Tokyo Squad Dropdown
@@ -342,17 +349,25 @@ class TripScreenView(BaseCardRosterView):
             btn_cancel.callback = self._handle_cancel_slot_selection
             self.add_item(btn_cancel)
 
-    async def update_screen(self, interaction: discord.Interaction, fetch_db: bool = False):
+    async def update_screen(
+            self,
+            interaction: discord.Interaction,
+            fetch_db: bool = False,
+            refresh_squads: bool = False,
+    ):
         if fetch_db:
             data = await self._fetch_trip_data(self.user_id)
             self.user_cards = data["user_cards"]
             self.all_user_cards = data["all_user_cards"]
+            self._all_cards_by_id = {c["id"]: c for c in (self.all_user_cards or [])}
             self.is_active_trip = data["is_active_trip"]
             self.trip_start = data.get("trip_start")
             self.has_full_lineup = data["has_full_lineup"]
             self.has_met_requirement = data["has_met_requirement"]
             self.assigned_card_ids = data["assigned_card_ids"]
             self.trip_squads = data["trip_squads"]
+        elif refresh_squads:
+            self.trip_squads = await get_trip_squads(self.user_id)
 
         self._setup_components()
         content, embed, attachments = self._get_screen_payload()
@@ -391,7 +406,7 @@ class TripScreenView(BaseCardRosterView):
         await lock_view_ui(self, interaction)
         slot_key = f"slot_{slot_index}"
         await add_to_trip_squad(self.user_id, self.current_squad_number, slot_key, self.selected_card_id)
-        await self.update_screen(interaction, fetch_db=True)
+        await self.update_screen(interaction, refresh_squads=True)
 
     async def _handle_cancel_slot_selection(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
@@ -407,7 +422,7 @@ class TripScreenView(BaseCardRosterView):
         await lock_view_ui(self, interaction)
         await clear_trip_squad(self.user_id, self.current_squad_number)
         self.is_clearing_confirmation = False
-        await self.update_screen(interaction, fetch_db=True)
+        await self.update_screen(interaction, refresh_squads=True)
 
     async def _cancel_clear_action(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
@@ -424,8 +439,8 @@ class TripScreenView(BaseCardRosterView):
         total_owned = sum(1 for c in user_cards if c["rarity"] in ALLOWED_RARITIES)
         return total_owned >= TOKYO_TRIP_MIN_OWNED, total_owned
 
-    def _get_current_squad_name(self, squad_data: dict | None = None) -> str:
-        data = self.trip_squads.get(self.current_squad_number, {}) if squad_data is None else squad_data
+    def _get_current_squad_name(self) -> str:
+        data = self.trip_squads.get(self.current_squad_number, {})
         return data.get("squad_name", DEFAULT_SQUAD_NAME.format(self.current_squad_number))
 
     @staticmethod
@@ -433,26 +448,25 @@ class TripScreenView(BaseCardRosterView):
         trip_start, user_cards, trip_squads = await asyncio.gather(
             get_tokyo_trip_start(user_id),
             get_user_cards(user_id),
-            get_trip_squads(user_id)
+            get_trip_squads(user_id),
         )
-        is_active_trip = trip_start is not None
 
-        if is_active_trip:
-            trip_cards = [c for c in user_cards if c.get("is_on_trip", False)]
+        if trip_start is not None:
             return {
-                "user_cards": trip_cards,
+                "user_cards": [c for c in user_cards if c.get("is_on_trip", False)],
                 "all_user_cards": user_cards,
                 "is_active_trip": True,
                 "trip_start": trip_start,
                 "has_full_lineup": True,
                 "has_met_requirement": True,
                 "trip_squads": trip_squads,
-                "assigned_card_ids": set()
+                "assigned_card_ids": set(),
             }
 
         has_met_requirement, _ = TripScreenView._check_unlock_requirement(user_cards)
         has_full_lineup = False
-        assigned_card_ids = set()
+        assigned_card_ids: set[str] = set()
+        filtered_user_cards: list[dict] = []
 
         if has_met_requirement:
             lineups = await get_lineups(user_id)
@@ -464,28 +478,27 @@ class TripScreenView(BaseCardRosterView):
                     if card_id:
                         assigned_card_ids.add(card_id)
 
-        if not has_met_requirement or not has_full_lineup:
-            filtered_user_cards = []
-        else:
-            now_utc = datetime.now(timezone.utc)
-            filtered_user_cards = [
-                c for c in user_cards
-                if c["id"] not in assigned_card_ids
-                   and (not c.get("exhausted_until") or c["exhausted_until"] <= now_utc)
-            ]
+            if has_full_lineup:
+                now_utc = datetime.now(timezone.utc)
+                filtered_user_cards = [
+                    c for c in user_cards
+                    if c.get("rarity") in ALLOWED_RARITIES
+                       and c["id"] not in assigned_card_ids
+                       and (not c.get("exhausted_until") or c["exhausted_until"] <= now_utc)
+                ]
 
         return {
             "user_cards": filtered_user_cards,
             "all_user_cards": user_cards,
             "is_active_trip": False,
+            "trip_start": None,
             "has_full_lineup": has_full_lineup,
             "has_met_requirement": has_met_requirement,
             "trip_squads": trip_squads,
-            "assigned_card_ids": assigned_card_ids
+            "assigned_card_ids": assigned_card_ids,
         }
 
     def _get_squad_validation_info(self) -> dict:
-        card_lookup = {c["id"]: c for c in self.all_user_cards}
         squad_data = self.trip_squads.get(self.current_squad_number, {})
         now_utc = datetime.now(timezone.utc)
 
@@ -493,54 +506,60 @@ class TripScreenView(BaseCardRosterView):
         selected_cards = []
         has_exhausted = False
         has_lineup_conflict = False
+        has_any_slot = False
 
         for i in range(1, TOKYO_TRIP_MAX_PLAYERS + 1):
             slot_id = squad_data.get(f"slot_{i}")
-            if slot_id:
-                card = card_lookup[slot_id]
-                exhausted_until = card.get("exhausted_until")
-                is_exhausted = exhausted_until and exhausted_until > now_utc
-                is_on_lineup = slot_id in self.assigned_card_ids
-
-                if is_exhausted:
-                    has_exhausted = True
-                    slot_lines.append(f"Slot {i}: {card['name']} ({card['rarity']}) - ⚠️ *Exhausted*")
-                elif is_on_lineup:
-                    has_lineup_conflict = True
-                    slot_lines.append(f"Slot {i}: {card['name']} ({card['rarity']}) - ⚠️ *On Lineup*")
-                else:
-                    selected_cards.append(card)
-                    slot_lines.append(f"Slot {i}: {card['name']} ({card['rarity']})")
-            else:
+            card = self._all_cards_by_id.get(slot_id) if slot_id else None
+            if not card:
                 slot_lines.append(f"Slot {i}: *Empty*")
+                continue
+
+            has_any_slot = True
+
+            exhausted_until = card.get("exhausted_until")
+            is_exhausted = bool(exhausted_until and exhausted_until > now_utc)
+            is_on_lineup = slot_id in self.assigned_card_ids
+
+            if is_exhausted:
+                has_exhausted = True
+                slot_lines.append(f"Slot {i}: {card['name']} ({card['rarity']}) - ⚠️ *Exhausted*")
+            elif is_on_lineup:
+                has_lineup_conflict = True
+                slot_lines.append(f"Slot {i}: {card['name']} ({card['rarity']}) - ⚠️ *On Lineup*")
+            else:
+                selected_cards.append(card)
+                slot_lines.append(f"Slot {i}: {card['name']} ({card['rarity']})")
 
         return {
             "selected_cards": selected_cards,
             "slot_lines": slot_lines,
             "has_exhausted": has_exhausted,
-            "has_lineup_conflict": has_lineup_conflict
+            "has_lineup_conflict": has_lineup_conflict,
+            "is_empty": not has_any_slot,
         }
 
     def _get_screen_payload(self) -> tuple[str | None, discord.Embed, list[discord.File]]:
-        filtered_cards = self.get_filtered_cards()
+        filtered_cards = self._filtered_cards_cache
+        squad_info = self._squad_info_cache
         self._active_rewards = calculate_tokyo_trip_rewards(self.trip_start, self.user_cards) if self.is_active_trip else None
-        squad_info = self._get_squad_validation_info() if not self.is_active_trip and filtered_cards else None
 
-        content = self.build_content(filtered_cards, squad_info=squad_info)
+        content = self.build_content(squad_info=squad_info)
         embed = self.build_embed(filtered_cards, rewards=self._active_rewards)
 
-        if self.is_active_trip or not filtered_cards:
-            banner_key = "tokyo_trip"
-            if self._active_rewards and self._active_rewards.max_duration_ts is None:
-                banner_key = "tokyo_trip_complete"
-
+        if self.is_active_trip or not self.user_cards:
+            banner_key = (
+                "tokyo_trip_complete"
+                if self._active_rewards and self._active_rewards.max_duration_ts is None
+                else "tokyo_trip"
+            )
             banner_file = get_banner_file(banner_key)
             if banner_file:
                 embed.set_image(url=f"attachment://{banner_file.filename}")
             attachments = [banner_file] if banner_file else []
         else:
-            target_card = self._get_target_card(filtered_cards)
-            image_file = get_card_image_file(target_card)
+            target_card = self._get_target_card(filtered_cards) if filtered_cards else None
+            image_file = get_card_image_file(target_card) if target_card else None
             attachments = [image_file] if image_file else []
 
         return content, embed, attachments

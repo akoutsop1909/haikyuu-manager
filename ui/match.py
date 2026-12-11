@@ -70,6 +70,7 @@ class MatchScreenView(BaseCardRosterView):
         self.inventory = inventory
         self.selected_lineup_index = 1
         self.lineups = lineups or {}
+        self._filtered_cards_cache: list[dict] | None = None
         self._render_boosted_stats: dict | None = None
         self._unpacked_opponent: tuple[dict, list[dict], dict] | None = None
         self._opponent_team_context: dict | None = None
@@ -113,7 +114,7 @@ class MatchScreenView(BaseCardRosterView):
         # State 1: Opponent Selection
         if self.state == "opponent_select":
             diff_emoji = DIFFICULTY_EMOJIS[self.selected_difficulty]
-            lineup, cards_list, _ = self._get_unpacked_opponent()
+            lineup, _, _ = self._get_unpacked_opponent()
             ctx = self._get_opponent_team_context()
 
             synergy_val = f"{ctx['active_synergy_school']}" if ctx['active_synergy_school'] else "None"
@@ -200,7 +201,7 @@ class MatchScreenView(BaseCardRosterView):
 
         # State 3: Lineup Selection & Card Preview
         elif self.state == "lineup_select":
-            filtered_cards = self.get_filtered_cards()
+            filtered_cards = self._filtered_cards_cache
             target_card = self._get_target_card(filtered_cards)
 
             if not target_card:
@@ -252,7 +253,7 @@ class MatchScreenView(BaseCardRosterView):
             self.add_item(btn_back)
 
         elif self.state == "lineup_select":
-            filtered_cards, page_cards, max_pages, page_info = self._setup_pagination()
+            self._filtered_cards_cache, page_cards, max_pages, page_info = self._setup_pagination()
             lineup_names_map = {i: data.get("lineup_name", DEFAULT_LINEUP_NAME.format(i)) for i, data in self.lineups.items()}
             has_enough_passes = self.inventory.match_passes >= PASS_COST
 
@@ -292,7 +293,7 @@ class MatchScreenView(BaseCardRosterView):
         opponent: dict | None = None
     ):
         need_inventory_fetch = refresh_inventory
-        need_opponent_fetch = opponent is None and (refresh_opponent or not self.current_opponent)
+        need_opponent_fetch = opponent is None and refresh_opponent
         fallback_opponent = opponent if opponent is not None else self.current_opponent
 
         if need_inventory_fetch and need_opponent_fetch:
@@ -354,14 +355,13 @@ class MatchScreenView(BaseCardRosterView):
             return
 
         await lock_view_ui(self, interaction)
-        team_data = self.lineups.get(self.selected_lineup_index, {})
         _, opp_cards_list, opp_slot_to_id = self._get_unpacked_opponent()
 
         user_stats, opponent_stats = prepare_match_matchup(
             user_lineup_data=team_data,
             user_cards=self.user_cards,
             opponent_lineup_data=opp_slot_to_id,
-            opponent_cards=opp_cards_list
+            opponent_cards=opp_cards_list,
         )
 
         result = run_match_simulation(user_stats, opponent_stats)
@@ -398,7 +398,7 @@ class MatchScreenView(BaseCardRosterView):
         self.current_opponent = opponent_data or {}
         lineup, cards_list, slot_to_id = unpack_opponent_team(self.current_opponent)
         self._unpacked_opponent = (lineup, cards_list, slot_to_id)
-        self._opponent_team_context = calculate_team_context(slot_to_id, cards_list) if cards_list else None
+        self._opponent_team_context = calculate_team_context(slot_to_id, cards_list)
 
     def _get_unpacked_opponent(self) -> tuple[dict, list[dict], dict]:
         if self._unpacked_opponent is None:
