@@ -15,7 +15,7 @@ from engine.opponent_generator import generate_opponent_team
 
 # Import all pre-loaded static configurations and lookup dictionaries
 from engine.data_loader import (
-    CARDS_BY_ID, CARDS_BY_RARITY, BIRTHDAYS_BY_DATE,
+    CARDS_BY_ID, CARDS_BY_RARITY, BIRTHDAYS_BY_DATE, TOTC_OPPONENTS,
     STARTER_PACK, DAILY_REWARD, BIRTHDAY_REWARD, SCOUT_CONFIG,
     TRAINING_CONFIG, TEAM_CONFIG, MATCH_CONFIG, TOKYO_TRIP_CONFIG, ADMIN_PACK, ALL_SLOTS
 )
@@ -793,7 +793,21 @@ async def apply_match_rewards(user_id: int, difficulty: str, won: bool):
         )
 
 # ==============================================================================
-# 7. TOKYO TRIP
+# 7. TOP OF THE COURTs
+# ==============================================================================
+async def get_current_totc_opponent() -> dict:
+    async with pool.acquire() as conn:
+        week_number: int = await conn.fetchval("""
+            SELECT (
+                (date_trunc('week', NOW() AT TIME ZONE current_setting('TimeZone')))::DATE
+                - DATE '1970-01-05'
+            ) / 7
+        """)
+
+    return TOTC_OPPONENTS[week_number % len(TOTC_OPPONENTS)]
+
+# ==============================================================================
+# 8. TOKYO TRIP
 # ==============================================================================
 async def get_trip_squads(user_id: int) -> dict[int, dict]:
     """Fetches all saved Tokyo trip squads for a user."""
@@ -959,7 +973,7 @@ async def claim_tokyo_trip(user_id: int):
             )
 
 # ==============================================================================
-# 8. ADMIN & UTILITY OPERATIONS
+# 9. ADMIN & UTILITY OPERATIONS
 # ==============================================================================
 async def boost_admin_account(user_id: int) -> bool:
     """

@@ -31,6 +31,13 @@ SPIKE_WEIGHTS = {
     ("middle_blocker", True): 0.1,
 }
 
+USER_METRICS = {
+    "incoming_power": 0.0,
+    "pass_modifier": 0.0,
+    "attack_modifier": 0.0,
+    "mitigated_power": 0.0,
+}
+
 # ==============================================================================
 # 2. HELPER FUNCTIONS
 # ==============================================================================
@@ -530,6 +537,7 @@ def simulate_single_rally(
 ) -> dict:
     match_log = []
     net_cross_count = 1
+    user_metrics = USER_METRICS.copy()
 
     states = {"user": user_state, "opponent": opp_state}
     formations = {
@@ -548,7 +556,10 @@ def simulate_single_rally(
 
     if serve_res["outcome"] == "out":
         match_log.append(serve_res["message"])
-        return {"scoring_team": defense_side, "match_log": match_log}
+        return {"scoring_team": defense_side, "match_log": match_log, "user_metrics": user_metrics}
+
+    if serve_res["outcome"] == "in-play" and serving_team == "user":
+        user_metrics["incoming_power"] += serve_res["incoming_power"]
 
     if debug:
         match_log.append(serve_res["message"])
@@ -581,7 +592,10 @@ def simulate_single_rally(
 
         if receive_res["outcome"] == "out":
             match_log.append(receive_res["message"])
-            return {"scoring_team": offense_side, "match_log": match_log}
+            return {"scoring_team": offense_side, "match_log": match_log, "user_metrics": user_metrics}
+
+        if receive_res["outcome"] == "in-play" and defense_side == "user":
+            user_metrics["pass_modifier"] += receive_res["pass_modifier"]
 
         if debug:
             match_log.append(receive_res["message"])
@@ -615,6 +629,8 @@ def simulate_single_rally(
                 audit_dict["set"][set_res["quality"]] += 1
 
         if set_res["outcome"] == "incoming_dump":
+            if offense_side == "user":
+                user_metrics["incoming_power"] += set_res["incoming_power"]
             if debug:
                 match_log.append(set_res["message"])
             net_cross_count += 1
@@ -622,6 +638,9 @@ def simulate_single_rally(
             source_type = set_res["source_type"]
             source_name = set_res["source_name"]
             continue
+
+        if set_res["outcome"] == "in-play" and offense_side == "user":
+            user_metrics["attack_modifier"] += set_res["attack_modifier"]
 
         if debug:
             match_log.append(set_res["message"])
@@ -638,6 +657,9 @@ def simulate_single_rally(
 
         if audit_dict is not None:
             audit_dict["spike"][spike_res["quality"]] += 1
+
+        if spike_res["outcome"] == "in-play" and offense_side == "user":
+            user_metrics["incoming_power"] += spike_res["incoming_power"]
 
         if debug:
             match_log.append(spike_res["message"])
@@ -657,17 +679,20 @@ def simulate_single_rally(
 
         if block_res["outcome"] == "out":
             match_log.append(block_res["message"])
-            return {"scoring_team": offense_side, "match_log": match_log}
+            return {"scoring_team": offense_side, "match_log": match_log, "user_metrics": user_metrics}
 
         if block_res["outcome"] == "kill_block":
             match_log.append(block_res["message"])
-            return {"scoring_team": defense_side, "match_log": match_log}
+            return {"scoring_team": defense_side, "match_log": match_log, "user_metrics": user_metrics}
+
+        if block_res["outcome"] == "in-play" and defense_side == "user":
+            user_metrics["mitigated_power"] += block_res["mitigated_power"]
 
         if debug:
             match_log.append(block_res["message"])
         incoming_power = block_res["mitigated_power"]
 
-    return {"scoring_team": "user", "match_log": match_log}
+    return {"scoring_team": "user", "match_log": match_log, "user_metrics": user_metrics}
 
 
 def run_match_simulation(user_stats: dict, opponent_stats: dict, debug: bool = False) -> dict:
@@ -677,9 +702,13 @@ def run_match_simulation(user_stats: dict, opponent_stats: dict, debug: bool = F
     }
     serving_team = "user"
     match_log = []
+    total_user_metrics = USER_METRICS.copy()
 
     while True:
         rally_res = simulate_single_rally(teams["user"], teams["opponent"], serving_team, debug=debug)
+        for metric_key, value in rally_res["user_metrics"].items():
+            total_user_metrics[metric_key] += value
+
         scoring_team = rally_res["scoring_team"]
         emoji = "🔵" if scoring_team == "user" else "🔴"
 
@@ -705,4 +734,5 @@ def run_match_simulation(user_stats: dict, opponent_stats: dict, debug: bool = F
         "user_score": teams["user"]["score"],
         "opponent_score": teams["opponent"]["score"],
         "match_log": match_log,
+        "user_metrics": total_user_metrics,
     }

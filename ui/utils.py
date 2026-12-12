@@ -12,7 +12,8 @@ ASSETS_DIR = PROJECT_ROOT / "assets"
 
 RARITY_EMOJIS = {"R": "🔵", "SR": "🟣", "SSR": "🟡"}
 
-# Global path cache to make card image lookups instant across all views
+# Global path cache to make banner/card image lookups instant across all views
+BANNER_PATH_CACHE: dict[tuple[str, str], Path | None] = {}
 CARD_PATH_CACHE: dict[str, Path | None] = {}
 
 MAX_LINEUPS = TEAM_CONFIG["max_lineups"]
@@ -90,9 +91,16 @@ def format_resonance_badge(resonance: int) -> str:
 # 2. ASSET & FILE HELPERS
 # ==============================================================================
 def get_banner_file(banner_name: str, category: str = "banners") -> discord.File | None:
-    banner_dir = ASSETS_DIR / "gacha" / category
-    if path := next(banner_dir.glob(f"{banner_name}.*"), None):
-        return discord.File(path, filename=path.name)
+    """Gets cached banner path from disk once, then generates fresh discord.Files instantly."""
+    cache_key = (category, banner_name)
+    if cache_key not in BANNER_PATH_CACHE:
+        banner_dir = ASSETS_DIR / "gacha" / category
+        matched_path = next(banner_dir.glob(f"{banner_name}.*"), None)
+        BANNER_PATH_CACHE[cache_key] = matched_path if matched_path and matched_path.exists() else None
+
+    cached_path = BANNER_PATH_CACHE.get(cache_key)
+    if cached_path:
+        return discord.File(cached_path, filename=cached_path.name)
     return None
 
 def get_card_image_file(card_data: dict) -> discord.File | None:

@@ -66,6 +66,10 @@ if bonds_dir.exists():
 else:
     logger.warning(f"Missing bonds directory at: {bonds_dir}")
 
+# 5. Load Top of the Court Weekly Opponents
+TOTC_OPPONENTS_BY_ID = {}
+_load_json_items(DATA_DIR / "totc.json", TOTC_OPPONENTS_BY_ID, "totc")
+TOTC_OPPONENTS = sorted(TOTC_OPPONENTS_BY_ID.values(), key=lambda opp: opp["week_index"])
 
 STARTER_PACK = CONFIG["STARTER_PACK"]
 DAILY_REWARD = CONFIG["DAILY_REWARD"]
