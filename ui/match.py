@@ -110,12 +110,12 @@ class MatchScreenView(BaseCardRosterView):
             boosted_stats_map=self._render_boosted_stats,
         )
 
-    def build_embed(self) -> discord.Embed | None:
+    def build_embed(self, target_card: dict) -> discord.Embed | None:
         # State 1: Opponent Selection
         if self.state == "opponent_select":
             diff_emoji = DIFFICULTY_EMOJIS[self.selected_difficulty]
-            lineup, _, _ = self._get_unpacked_opponent()
-            ctx = self._get_opponent_team_context()
+            lineup, _, _ = self._unpacked_opponent
+            ctx = self._opponent_team_context
 
             synergy_val = f"{ctx['active_synergy_school']}" if ctx['active_synergy_school'] else "None"
             embed = discord.Embed(
@@ -172,7 +172,7 @@ class MatchScreenView(BaseCardRosterView):
 
             score_section = (
                 f"🆚 **Final Score:**\n"
-                f"{user_team_name} `{res["user_score"]}` - `{res["opponent_score"]}` {opp_team_name}\n"
+                f"{user_team_name} `{res['user_score']}` - `{res['opponent_score']}` {opp_team_name}\n"
                 f"{rewards_line}"
             )
 
@@ -182,7 +182,7 @@ class MatchScreenView(BaseCardRosterView):
             )
 
             max_len = 1024
-            notice = "\n*(...later rallies truncated)*"
+            notice = "\n*(...later rallies skipped)*"
             lines: list[str] = []
             current_len = 0
 
@@ -201,9 +201,6 @@ class MatchScreenView(BaseCardRosterView):
 
         # State 3: Lineup Selection & Card Preview
         elif self.state == "lineup_select":
-            filtered_cards = self._filtered_cards_cache
-            target_card = self._get_target_card(filtered_cards)
-
             if not target_card:
                 return None
 
@@ -355,7 +352,7 @@ class MatchScreenView(BaseCardRosterView):
             return
 
         await lock_view_ui(self, interaction)
-        _, opp_cards_list, opp_slot_to_id = self._get_unpacked_opponent()
+        _, opp_cards_list, opp_slot_to_id = self._unpacked_opponent
 
         user_stats, opponent_stats = prepare_match_matchup(
             user_lineup_data=team_data,
@@ -377,13 +374,12 @@ class MatchScreenView(BaseCardRosterView):
     async def _handle_play_again(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
         res = self.latest_match_result
-        did_win = res["user_score"] > res["opponent_score"]
-
         self.state = "opponent_select"
+
         new_opponent = None
-        if did_win:
+        if res["user_score"] > res["opponent_score"]:
             new_opponent = await get_or_create_opponent(self.user_id, self.selected_difficulty, force_regenerate=True)
-        await self.update_screen(interaction, refresh_opponent=not did_win, opponent=new_opponent)
+        await self.update_screen(interaction, opponent=new_opponent)
 
     @staticmethod
     def _format_reward_line(rew: dict, prefix: str = "", sep: str = "\u00a0\u00a0\u00a0") -> str:
@@ -400,31 +396,23 @@ class MatchScreenView(BaseCardRosterView):
         self._unpacked_opponent = (lineup, cards_list, slot_to_id)
         self._opponent_team_context = calculate_team_context(slot_to_id, cards_list)
 
-    def _get_unpacked_opponent(self) -> tuple[dict, list[dict], dict]:
-        if self._unpacked_opponent is None:
-            self._unpacked_opponent = unpack_opponent_team(self.current_opponent)
-        return self._unpacked_opponent
-
-    def _get_opponent_team_context(self) -> dict:
-        if self._opponent_team_context is None:
-            _, cards_list, slot_to_id = self._get_unpacked_opponent()
-            self._opponent_team_context = calculate_team_context(slot_to_id, cards_list)
-        return self._opponent_team_context
-
     def _get_screen_payload(self) -> tuple[str | None, discord.Embed | None, list[discord.File]]:
         if self.state == "lineup_select":
             team_data = self.lineups.get(self.selected_lineup_index, {})
             self._render_boosted_stats = apply_lineup_boosts(team_data, self.user_cards)
 
+        filtered_cards = self._filtered_cards_cache if self.state == "lineup_select" else None
+        target_card = self._get_target_card(filtered_cards) if filtered_cards is not None else None
+
         try:
             content = self.build_content()
-            embed = self.build_embed()
+            embed = self.build_embed(target_card=target_card)
         finally:
             self._render_boosted_stats = None
 
         if self.state in ("opponent_select", "match_results"):
             attachments = []
         else:
-            attachments = self._get_target_card_attachments() if embed else []
+            attachments = self._get_target_card_attachments(filtered_cards) if embed else []
 
         return content, embed, attachments

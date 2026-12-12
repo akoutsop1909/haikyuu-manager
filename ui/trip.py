@@ -6,8 +6,7 @@ from database import get_user_cards, get_lineups, get_trip_squads, add_to_trip_s
     get_tokyo_trip_start, start_tokyo_trip, claim_tokyo_trip
 from engine.data_loader import TOKYO_TRIP_CONFIG, ITEM_METADATA, STARTING_SLOTS, ALL_SLOTS
 from engine.game_logic import calculate_tokyo_trip_rewards
-from ui.utils import lock_view_ui, create_card_embed, get_card_image_file, get_banner_file, PositionFilterSelectMenu, \
-    CardSelectMenu, BaseCardRosterView
+from ui.utils import lock_view_ui, create_card_embed, get_banner_file, PositionFilterSelectMenu, CardSelectMenu, BaseCardRosterView
 
 PREVIEW_TRIP_START = datetime.min.replace(tzinfo=timezone.utc)
 
@@ -108,7 +107,7 @@ class TripScreenView(BaseCardRosterView):
         cards = super().get_filtered_cards()
         return [c for c in cards if c.get("rarity") in ALLOWED_RARITIES]
 
-    def build_content(self, squad_info: dict | None = None) -> str | None:
+    def build_content(self, squad_info: dict) -> str | None:
         if self.is_active_trip or not squad_info:
             return None
 
@@ -137,7 +136,7 @@ class TripScreenView(BaseCardRosterView):
         )
         return squad_str + warning_str + reward_preview
 
-    def build_embed(self, filtered_cards: list[dict] | None = None, rewards = None) -> discord.Embed:
+    def build_embed(self, target_card: dict, rewards) -> discord.Embed:
         # State 1: Active Trip
         if self.is_active_trip:
             squad_name = self._get_current_squad_name()
@@ -224,7 +223,6 @@ class TripScreenView(BaseCardRosterView):
 
         else:
             # State 5: Default card preview (Normal Selection)
-            target_card = self._get_target_card(filtered_cards)
             return create_card_embed(target_card, extra_stats=target_card["scaled_stats"], show_quote=False)
 
         embed.color = discord.Color.teal()
@@ -232,8 +230,6 @@ class TripScreenView(BaseCardRosterView):
 
     def _setup_components(self):
         self.clear_items()
-        self._filtered_cards_cache = []
-        self._squad_info_cache = None
 
         # State 1: Active Trip
         if self.is_active_trip:
@@ -482,7 +478,7 @@ class TripScreenView(BaseCardRosterView):
                 now_utc = datetime.now(timezone.utc)
                 filtered_user_cards = [
                     c for c in user_cards
-                    if c.get("rarity") in ALLOWED_RARITIES
+                    if c["rarity"] in ALLOWED_RARITIES
                        and c["id"] not in assigned_card_ids
                        and (not c.get("exhausted_until") or c["exhausted_until"] <= now_utc)
                 ]
@@ -542,10 +538,11 @@ class TripScreenView(BaseCardRosterView):
     def _get_screen_payload(self) -> tuple[str | None, discord.Embed, list[discord.File]]:
         filtered_cards = self._filtered_cards_cache
         squad_info = self._squad_info_cache
+        target_card = self._get_target_card(filtered_cards) if filtered_cards else None
         self._active_rewards = calculate_tokyo_trip_rewards(self.trip_start, self.user_cards) if self.is_active_trip else None
 
         content = self.build_content(squad_info=squad_info)
-        embed = self.build_embed(filtered_cards, rewards=self._active_rewards)
+        embed = self.build_embed(target_card=target_card, rewards=self._active_rewards)
 
         if self.is_active_trip or not self.user_cards:
             banner_key = (
@@ -558,8 +555,6 @@ class TripScreenView(BaseCardRosterView):
                 embed.set_image(url=f"attachment://{banner_file.filename}")
             attachments = [banner_file] if banner_file else []
         else:
-            target_card = self._get_target_card(filtered_cards) if filtered_cards else None
-            image_file = get_card_image_file(target_card) if target_card else None
-            attachments = [image_file] if image_file else []
+            attachments = self._get_target_card_attachments(filtered_cards)
 
         return content, embed, attachments

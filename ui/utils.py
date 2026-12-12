@@ -323,15 +323,15 @@ def add_card_metadata_fields(
         if applicable_bonds:
             # ---> SORTING LOGIC: Internal Duos (1) -> Internal Trios (2) -> Cross-School (3) <---
             def get_bond_sort_key(bond):
-                req_ids = bond.get("required_players", [])
+                member_ids = bond.get("required_players", [])
 
                 # Check if all required players belong to the same school as the target card
                 is_internal = all(
                     CARDS_BY_ID.get(rid, {}).get("school") == target_card.get("school")
-                    for rid in req_ids
+                    for rid in member_ids
                 )
 
-                player_count = len(req_ids)
+                player_count = len(member_ids)
 
                 if is_internal:
                     # Tier 1: Internal Duos (2 players), Tier 2: Internal Trios/Team (3+ players)
@@ -398,6 +398,9 @@ class BaseCardRosterView(discord.ui.View):
         self.selected_card_id = selected_card_id
         self.current_page = 0
 
+    async def update_screen(self, interaction: discord.Interaction):
+        raise NotImplementedError
+
     def get_filtered_cards(self) -> list[dict]:
         if self.selected_position == "ALL":
             return self.user_cards
@@ -426,9 +429,9 @@ class BaseCardRosterView(discord.ui.View):
         else:
             self.selected_card_id = None
 
-    def _get_target_card_attachments(self) -> list[discord.File]:
+    def _get_target_card_attachments(self, filtered_cards: list[dict] | None = None) -> list[discord.File]:
         """Helper to get image attachments for the currently selected card."""
-        target_card = self._get_target_card()
+        target_card = self._get_target_card(filtered_cards)
         image_file = get_card_image_file(target_card) if target_card else None
         return [image_file] if image_file else []
 
