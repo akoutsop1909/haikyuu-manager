@@ -65,7 +65,7 @@ class DifficultySelectMenu(discord.ui.Select):
 class MatchScreenView(BaseCardRosterView):
     def __init__(self, user_id: int, user_cards: list[dict], lineups: dict[int, dict] = None,
                  selected_card_id: str | None = None, initial_opponent: dict | None = None,
-                 inventory=None):
+                 inventory = None):
         super().__init__(user_id, user_cards, selected_card_id)
         self.inventory = inventory
         self.selected_lineup_index = 1
@@ -74,6 +74,7 @@ class MatchScreenView(BaseCardRosterView):
         self._render_boosted_stats: dict | None = None
         self._unpacked_opponent: tuple[dict, list[dict], dict] | None = None
         self._opponent_team_context: dict | None = None
+        self.current_opponent: dict = {}
         self._set_opponent(initial_opponent or {})
         self.selected_difficulty = "Normal"
         self.state = "opponent_select"  # States: "opponent_select", "lineup_select", "match_results"

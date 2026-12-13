@@ -105,7 +105,7 @@ class TripScreenView(BaseCardRosterView):
 
     def get_filtered_cards(self) -> list[dict]:
         cards = super().get_filtered_cards()
-        return [c for c in cards if c.get("rarity") in ALLOWED_RARITIES]
+        return [c for c in cards if c["rarity"] in ALLOWED_RARITIES]
 
     def build_content(self, squad_info: dict) -> str | None:
         if self.is_active_trip or not squad_info:
