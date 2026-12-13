@@ -2,7 +2,7 @@ import asyncio
 from pathlib import Path
 import discord
 
-from database import get_current_totc_opponent, get_lineups, get_user_cards
+from database import get_lineups, get_user_cards, get_totc_rotation_info, get_user_totc_stats, reset_totc_periods, record_totc_match
 from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
@@ -15,7 +15,8 @@ DEFAULT_LINEUP_NAME = TEAM_CONFIG["default_lineup_name_format"]
 
 class TotcScreenView(BaseCardRosterView):
     def __init__(self, user_id: int, user_cards: list[dict], lineups: dict[int, dict] | None = None,
-                 selected_card_id: str | None = None, initial_opponent: dict | None = None):
+                 selected_card_id: str | None = None, initial_opponent: dict | None = None,
+                 next_rotation_ts: int | None = None, totc_stats: dict | None = None):
         super().__init__(user_id, user_cards, selected_card_id)
         self.selected_lineup_index = 1
         self.lineups = lineups or {}
@@ -24,6 +25,8 @@ class TotcScreenView(BaseCardRosterView):
         self._unpacked_opponent: tuple[dict, list[dict], dict] | None = None
         self._opponent_team_context: dict | None = None
         self._opponent_attachment: discord.File | None = None
+        self.next_rotation_ts = next_rotation_ts
+        self.totc_stats = totc_stats or {}
         self._set_opponent(initial_opponent or {})
         self.state = "opponent_select"
         self.latest_match_result: dict | None = None
@@ -31,12 +34,15 @@ class TotcScreenView(BaseCardRosterView):
 
     @classmethod
     async def create(cls, user_id: int, selected_card_id: str | None = None):
-        user_cards, lineups, initial_opponent = await asyncio.gather(
+        await reset_totc_periods(user_id)
+        user_cards, lineups, (initial_opponent, next_rotation_ts), totc_stats = await asyncio.gather(
             get_user_cards(user_id),
             get_lineups(user_id),
-            get_current_totc_opponent(),
+            get_totc_rotation_info(),
+            get_user_totc_stats(user_id),
         )
-        view = cls(user_id, user_cards, lineups, selected_card_id, initial_opponent)
+
+        view = cls(user_id, user_cards, lineups, selected_card_id, initial_opponent, next_rotation_ts, totc_stats)
         content, embed, attachments = view._get_screen_payload()
         return view, content, embed, attachments
 
@@ -59,12 +65,24 @@ class TotcScreenView(BaseCardRosterView):
             synergy_val = ctx["active_synergy_school"] if ctx["active_synergy_school"] else "None"
 
             embed = discord.Embed(
-                title=f"{self.current_opponent["emoji"]} Top of the Court - {self.current_opponent["name"]}",
+                title=f"{self.current_opponent['emoji']} Top of the Court - {self.current_opponent['name']}",
                 description=(
                     f"• **Synergy:** 🏫 {synergy_val}\n"
                     f"• **Specialty:** 🎯 {ctx['active_specialty_name']}\n"
-                    f"• **Bonds:** 🤝 {ctx['active_bonds_count']} Active"
+                    f"• **Bonds:** 🤝 {ctx['active_bonds_count']} Active\n"
+                    f"• **Next Opponent:** ⏳ <t:{self.next_rotation_ts}:R>"
                 ),
+            )
+
+            embed.add_field(
+                name="📈 Your TOTC Progress",
+                value=(
+                    f"**Weekly Points:** `{self.totc_stats.get('totc_weekly_points', 0):,}`\n"
+                    f"**Today's Best:** `{self.totc_stats.get('totc_best_daily_points', 0):,}`\n"
+                    f"**Weekly Best:** `{self.totc_stats.get('totc_weekly_best_points', 0):,}`\n"
+                    f"**Last Match:** `{self.totc_stats.get('totc_last_points', 0):,}`"
+                ),
+                inline=False,
             )
 
             if self._opponent_attachment:
@@ -73,10 +91,7 @@ class TotcScreenView(BaseCardRosterView):
         # State 2: Post-Match Results
         elif self.state == "match_results":
             res = self.latest_match_result
-
-            won = res["user_score"] > res["opponent_score"]
-            outcome_text = "VICTORY" if won else "DEFEAT"
-            total_sum = sum(float(v) for v in res["user_metrics"].values())
+            total_points = sum(res["user_metrics"].values())
 
             lineup_data = self.lineups.get(self.selected_lineup_index, {})
             user_team_name = lineup_data.get("lineup_name") or DEFAULT_LINEUP_NAME.format(self.selected_lineup_index)
@@ -87,11 +102,12 @@ class TotcScreenView(BaseCardRosterView):
             )
 
             embed = discord.Embed(
-                title=f"🏆 Top of the Court Results - {outcome_text}",
+                title=f"🏆 Top of the Court Results",
                 description=score_section,
             )
 
-            embed.add_field(name="📊 Total Sum", value=f"`{total_sum:,.2f}`", inline=False)
+            # TODO: Show note when points beats totc_best_daily_points or totc_weekly_best_points
+            embed.add_field(name="⭐ Points Earned", value=f"`{total_points:,.2f}`", inline=False)
 
             max_len = 1024
             notice = "\n*(...later rallies skipped)*"
@@ -135,14 +151,20 @@ class TotcScreenView(BaseCardRosterView):
         self.clear_items()
 
         if self.state == "opponent_select":
-            # Row 0: Challenge & Back buttons
+            weekly_points = self.totc_stats.get("totc_weekly_points", 0)
+
+            # Row 0: Challenge, Skip & Back buttons
             btn_challenge = discord.ui.Button(label="Challenge", style=discord.ButtonStyle.success, row=0)
+            btn_skip = discord.ui.Button(label="Skip", style=discord.ButtonStyle.primary,
+                                         disabled=(weekly_points == 0), row=0)
             btn_back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
 
             btn_challenge.callback = self._handle_challenge
+            btn_skip.callback = self._handle_skip
             btn_back.callback = self._handle_back
 
             self.add_item(btn_challenge)
+            self.add_item(btn_skip)
             self.add_item(btn_back)
 
         elif self.state == "lineup_select":
@@ -177,9 +199,10 @@ class TotcScreenView(BaseCardRosterView):
             self.add_item(btn_back_menu)
 
     async def update_screen(self, interaction: discord.Interaction):
-        next_opponent = await get_current_totc_opponent()
-        if next_opponent.get("id") != self.current_opponent.get("id"):
-            self._set_opponent(next_opponent)
+        current_opponent, next_rotation_ts = await get_totc_rotation_info()
+        self.next_rotation_ts = next_rotation_ts
+        if current_opponent["id"] != self.current_opponent.get("id"):
+            self._set_opponent(current_opponent)
 
         self._setup_components()
         content, embed, attachments = self._get_screen_payload()
@@ -187,6 +210,8 @@ class TotcScreenView(BaseCardRosterView):
 
     async def _handle_back_to_opponent(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
+        await reset_totc_periods(self.user_id)
+        self.totc_stats = await get_user_totc_stats(self.user_id)
         self.state = "opponent_select"
         self.selected_card_id = None
         await self.update_screen(interaction)
@@ -194,6 +219,22 @@ class TotcScreenView(BaseCardRosterView):
     async def _handle_challenge(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
         self.state = "lineup_select"
+        await self.update_screen(interaction)
+
+    async def _handle_skip(self, interaction: discord.Interaction):
+        await lock_view_ui(self, interaction)
+        await reset_totc_periods(self.user_id)
+        self.totc_stats = await get_user_totc_stats(self.user_id)
+
+        best_daily_points = self.totc_stats.get("totc_best_daily_points", 0)
+        weekly_best_points = self.totc_stats.get("totc_weekly_best_points", 0)
+
+        if best_daily_points >= weekly_best_points:
+            await self.update_screen(interaction)
+            return
+
+        await record_totc_match(self.user_id, weekly_best_points)
+        self.totc_stats = await get_user_totc_stats(self.user_id)
         await self.update_screen(interaction)
 
     async def _handle_play_match(self, interaction: discord.Interaction):
@@ -215,8 +256,10 @@ class TotcScreenView(BaseCardRosterView):
             opponent_cards=opp_cards_list,
         )
 
-        result = run_match_simulation(user_stats, opponent_stats)
-        self.latest_match_result = result
+        self.latest_match_result = run_match_simulation(user_stats, opponent_stats)
+
+        points = int(sum(self.latest_match_result["user_metrics"].values()))
+        await record_totc_match(self.user_id, points)
 
         # TODO: Apply TOTC match rewards once reward rules are ready
 
@@ -226,6 +269,8 @@ class TotcScreenView(BaseCardRosterView):
 
     async def _handle_play_again(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
+        await reset_totc_periods(self.user_id)
+        self.totc_stats = await get_user_totc_stats(self.user_id)
         self.state = "opponent_select"
         await self.update_screen(interaction)
 

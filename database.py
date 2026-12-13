@@ -83,9 +83,12 @@ async def init_db_pool():
 
                 tokyo_trip_start TIMESTAMPTZ,
 
-                totc_weekly_score INT DEFAULT 0,
-                totc_highest_daily_score INT DEFAULT 0,
-                totc_days_participated INT DEFAULT 0,
+                totc_weekly_points INT DEFAULT 0,
+                totc_weekly_best_points INT DEFAULT 0,
+                totc_best_daily_points INT DEFAULT 0,
+                totc_last_points INT DEFAULT 0,
+                totc_last_daily_date DATE,
+                totc_last_week_number BIGINT,
 
                 interhigh_floor INT DEFAULT 1,
                 karasuno_nekoma_floor INT DEFAULT 1,
@@ -793,18 +796,175 @@ async def apply_match_rewards(user_id: int, difficulty: str, won: bool):
         )
 
 # ==============================================================================
-# 7. TOP OF THE COURTs
+# 7. TOP OF THE COURT
 # ==============================================================================
-async def get_current_totc_opponent() -> dict:
+async def get_totc_rotation_info() -> tuple[dict, int]:
     async with pool.acquire() as conn:
-        week_number: int = await conn.fetchval("""
-            SELECT (
-                (date_trunc('week', NOW() AT TIME ZONE current_setting('TimeZone')))::DATE
-                - DATE '1970-01-05'
-            ) / 7
+        row = await conn.fetchrow("""
+            WITH week_ctx AS (
+                SELECT date_trunc('week', NOW() AT TIME ZONE current_setting('TimeZone')) AS week_start
+            )
+            SELECT
+                ((week_start::DATE - DATE '1970-01-05') / 7)::BIGINT AS week_number,
+                EXTRACT(EPOCH FROM (
+                    (week_start + INTERVAL '7 days') AT TIME ZONE current_setting('TimeZone')
+                ))::BIGINT AS next_rotation_ts
+            FROM week_ctx
         """)
 
-    return TOTC_OPPONENTS[week_number % len(TOTC_OPPONENTS)]
+    week_number = int(row["week_number"])
+    next_rotation_ts = int(row["next_rotation_ts"])
+    opponent = TOTC_OPPONENTS[week_number % len(TOTC_OPPONENTS)]
+    return opponent, next_rotation_ts
+
+
+async def get_user_totc_stats(user_id: int) -> dict:
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT
+                totc_weekly_points,
+                totc_weekly_best_points,
+                totc_best_daily_points,
+                totc_last_points
+            FROM users
+            WHERE user_id = $1
+            """,
+            user_id,
+        )
+        return dict(row)
+
+
+async def reset_totc_periods(user_id: int) -> None:
+    """Resets expired daily/weekly TOTC fields if a new day or week has started."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                """
+                WITH time_ctx AS (
+                    SELECT
+                        (NOW() AT TIME ZONE current_setting('TimeZone'))::DATE AS today_date,
+                        ((date_trunc('week', NOW() AT TIME ZONE current_setting('TimeZone')))::DATE
+                            - DATE '1970-01-05') / 7 AS week_number
+                )
+                SELECT
+                    u.totc_weekly_points,
+                    u.totc_weekly_best_points,
+                    u.totc_best_daily_points,
+                    u.totc_last_points,
+                    u.totc_last_daily_date,
+                    u.totc_last_week_number,
+                    t.today_date,
+                    t.week_number
+                FROM users u
+                CROSS JOIN time_ctx t
+                WHERE u.user_id = $1
+                FOR UPDATE
+                """,
+                user_id,
+            )
+
+            today_date = row["today_date"]
+            week_number = int(row["week_number"])
+
+            weekly_points = row["totc_weekly_points"]
+            weekly_best_points = row["totc_weekly_best_points"]
+            best_daily_points = row["totc_best_daily_points"]
+            last_points = row["totc_last_points"]
+
+            needs_update = False
+
+            if row["totc_last_week_number"] != week_number:
+                weekly_points = 0
+                weekly_best_points = 0
+                best_daily_points = 0
+                last_points = 0
+                needs_update = True
+            elif row["totc_last_daily_date"] != today_date:
+                best_daily_points = 0
+                needs_update = True
+
+            if needs_update:
+                await conn.execute(
+                    """
+                    UPDATE users
+                    SET totc_weekly_points = $2,
+                        totc_weekly_best_points = $3,
+                        totc_best_daily_points = $4,
+                        totc_last_points = $5,
+                        totc_last_daily_date = $6,
+                        totc_last_week_number = $7
+                    WHERE user_id = $1
+                    """,
+                    user_id,
+                    weekly_points,
+                    weekly_best_points,
+                    best_daily_points,
+                    last_points,
+                    today_date,
+                    week_number,
+                )
+
+
+async def record_totc_match(user_id: int, points: int) -> None:
+    """Records match points without running period resets."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                """
+                WITH time_ctx AS (
+                    SELECT
+                        (NOW() AT TIME ZONE current_setting('TimeZone'))::DATE AS today_date,
+                        ((date_trunc('week', NOW() AT TIME ZONE current_setting('TimeZone')))::DATE
+                            - DATE '1970-01-05') / 7 AS week_number
+                )
+                SELECT
+                    u.totc_weekly_points,
+                    u.totc_weekly_best_points,
+                    u.totc_best_daily_points,
+                    t.today_date,
+                    t.week_number
+                FROM users u
+                CROSS JOIN time_ctx t
+                WHERE u.user_id = $1
+                FOR UPDATE
+                """,
+                user_id,
+            )
+
+            weekly_points = row["totc_weekly_points"]
+            weekly_best_points = row["totc_weekly_best_points"]
+            best_daily_points = row["totc_best_daily_points"]
+            today_date = row["today_date"]
+            week_number = int(row["week_number"])
+
+            last_points = points
+            if last_points > best_daily_points:
+                weekly_points += last_points - best_daily_points
+                best_daily_points = last_points
+
+            if last_points > weekly_best_points:
+                weekly_best_points = last_points
+
+            await conn.execute(
+                """
+                UPDATE users
+                SET totc_weekly_points = $2,
+                    totc_weekly_best_points = $3,
+                    totc_best_daily_points = $4,
+                    totc_last_points = $5,
+                    totc_last_daily_date = $6,
+                    totc_last_week_number = $7
+                WHERE user_id = $1
+                """,
+                user_id,
+                weekly_points,
+                weekly_best_points,
+                best_daily_points,
+                last_points,
+                today_date,
+                week_number,
+            )
 
 # ==============================================================================
 # 8. TOKYO TRIP

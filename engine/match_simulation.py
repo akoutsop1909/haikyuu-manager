@@ -730,9 +730,11 @@ def run_match_simulation(user_stats: dict, opponent_stats: dict, debug: bool = F
             teams[serving_team]["pinch"] = new_pinch
             match_log.append(log_msg)
 
+    rounded_user_metrics = {metric_key: round(value, 2) for metric_key, value in total_user_metrics.items()}
+
     return {
         "user_score": teams["user"]["score"],
         "opponent_score": teams["opponent"]["score"],
         "match_log": match_log,
-        "user_metrics": total_user_metrics,
+        "user_metrics": rounded_user_metrics,
     }
