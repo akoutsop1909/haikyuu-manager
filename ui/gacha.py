@@ -1,7 +1,7 @@
 import asyncio
 import discord
 
-from database import register_user, claim_daily, claim_birthday, get_inventory
+from database import register_user, claim_daily, claim_birthday, get_inventory, get_totc_rotation_info
 from engine.data_loader import CARDS_BY_ID, STARTER_PACK, ITEM_METADATA
 from ui.utils import lock_view_ui, format_inventory_lines
 
@@ -25,10 +25,14 @@ class UserHomeView(discord.ui.View):
     async def build_embed(self, interaction: discord.Interaction) -> discord.Embed:
         is_new_user = await register_user(self.user_id) if self.check_registration else False
 
-        daily, birthday = await asyncio.gather(
+        daily, birthday, (totc_opponent, _) = await asyncio.gather(
             claim_daily(self.user_id),
-            claim_birthday(self.user_id)
+            claim_birthday(self.user_id),
+            get_totc_rotation_info(),
         )
+
+        totc_btn = discord.utils.get(self.children, label="TOTC")
+        totc_btn.emoji = totc_opponent["emoji"]
 
         inventory = await get_inventory(self.user_id)
 
@@ -125,6 +129,10 @@ class UserHomeView(discord.ui.View):
         await self._navigate_to_screen(interaction, TeamScreenView.create)
 
     # --- ROW 1: Active Game Modes ---
+    @discord.ui.button(label="Story", style=discord.ButtonStyle.success, emoji="📖", row=1)
+    async def story_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
+        await interaction.response.send_message("Story view coming soon!", ephemeral=True)
+
     @discord.ui.button(label="Match", style=discord.ButtonStyle.success, emoji="⚔️", row=1)
     async def match_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
         from ui.match import MatchScreenView
@@ -134,10 +142,6 @@ class UserHomeView(discord.ui.View):
     async def totc_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
         from ui.totc import TotcScreenView
         await self._navigate_to_screen(interaction, TotcScreenView.create)
-
-    @discord.ui.button(label="Tourneys", style=discord.ButtonStyle.success, emoji="🏆", row=1)
-    async def tourneys_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_message("Tournaments view coming soon!", ephemeral=True)
 
     # --- ROW 2: Event & Utilities ---
     @discord.ui.button(label="Trip", style=discord.ButtonStyle.secondary, emoji="🚌", row=2)
