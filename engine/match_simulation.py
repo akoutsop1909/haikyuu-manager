@@ -33,8 +33,8 @@ SPIKE_WEIGHTS = {
 
 USER_METRICS = {
     "incoming_power": 0.0,
-    "pass_modifier": 0.0,
-    "attack_modifier": 0.0,
+    "receive_points": 0.0,
+    "set_points": 0.0,
     "mitigated_power": 0.0,
 }
 
@@ -255,11 +255,13 @@ def receive_phase(
         backup_success_chance = max(0.15, min(0.85, 0.70 - sec_error_chance))
 
         if random.random() < backup_success_chance:
+            pass_modifier = max(0.50, 0.75 - (fatigue_tier * 0.05))
             return {
                 "outcome": "in-play",
                 "quality": "poor",
-                "pass_modifier": max(0.50, 0.75 - (fatigue_tier * 0.05)),
+                "pass_modifier": pass_modifier,
                 "message": f"Poor Pass: **{sec_name}** recovers after **{defender_name}** error.",
+                "receive_points": sec_receive_stat * pass_modifier,
                 "receiver_slot": sec_slot,
                 "telemetry": {
                     "backup_triggered": True,
@@ -294,6 +296,7 @@ def receive_phase(
         "outcome": "in-play",
         "quality": quality,
         "pass_modifier": pass_modifier,
+        "receive_points": receive_stat * pass_modifier,
         "receiver_slot": primary_slot,
         "message": f"A **{quality}** pass by **{defender_name}**."
     }
@@ -386,6 +389,7 @@ def set_phase(
         "outcome": "in-play",
         "quality": quality,
         "attack_modifier": attack_modifier,
+        "set_points": set_stat * attack_modifier,
         "setter_name": setter_name,
         "message": f"A **{quality}** set by **{setter_name}**."
     }
@@ -503,6 +507,7 @@ def block_phase(
             return {
                 "outcome": "kill_block",
                 "quality": quality,
+                "kill_block_points": block_roll,
                 "message": f"Kill block by **{blocker_name}** and the front row!"
             }
 
@@ -595,7 +600,7 @@ def simulate_single_rally(
             return {"scoring_team": offense_side, "match_log": match_log, "user_metrics": user_metrics}
 
         if receive_res["outcome"] == "in-play" and defense_side == "user":
-            user_metrics["pass_modifier"] += receive_res["pass_modifier"]
+            user_metrics["receive_points"] += receive_res["receive_points"]
 
         if debug:
             match_log.append(receive_res["message"])
@@ -640,7 +645,7 @@ def simulate_single_rally(
             continue
 
         if set_res["outcome"] == "in-play" and offense_side == "user":
-            user_metrics["attack_modifier"] += set_res["attack_modifier"]
+            user_metrics["set_points"] += set_res["set_points"]
 
         if debug:
             match_log.append(set_res["message"])
@@ -682,6 +687,8 @@ def simulate_single_rally(
             return {"scoring_team": offense_side, "match_log": match_log, "user_metrics": user_metrics}
 
         if block_res["outcome"] == "kill_block":
+            if defense_side == "user":
+                user_metrics["mitigated_power"] += block_res["kill_block_points"]
             match_log.append(block_res["message"])
             return {"scoring_team": defense_side, "match_log": match_log, "user_metrics": user_metrics}
 
@@ -695,7 +702,13 @@ def simulate_single_rally(
     return {"scoring_team": "user", "match_log": match_log, "user_metrics": user_metrics}
 
 
-def run_match_simulation(user_stats: dict, opponent_stats: dict, debug: bool = False) -> dict:
+def run_match_simulation(
+    user_stats: dict,
+    opponent_stats: dict,
+    debug: bool = False,
+    totc: bool = False,
+    max_rallies: int = 10,
+) -> dict:
     teams = {
         "user": {"stats": user_stats, "score": 0, "rot": 0, "pinch": False},
         "opponent": {"stats": opponent_stats, "score": 0, "rot": 0, "pinch": False},
@@ -703,38 +716,47 @@ def run_match_simulation(user_stats: dict, opponent_stats: dict, debug: bool = F
     serving_team = "user"
     match_log = []
     total_user_metrics = USER_METRICS.copy()
+    rallies_played = 0
 
     while True:
         rally_res = simulate_single_rally(teams["user"], teams["opponent"], serving_team, debug=debug)
+        rallies_played += 1
+
         for metric_key, value in rally_res["user_metrics"].items():
             total_user_metrics[metric_key] += value
 
         scoring_team = rally_res["scoring_team"]
         emoji = "🔵" if scoring_team == "user" else "🔴"
 
-        if rally_res["match_log"]:
-            if debug:
-                for line in rally_res["match_log"][:-1]:
-                    match_log.append(f"> {line}")
-            match_log.append(f"{emoji} {rally_res['match_log'][-1]}")
+        if debug:
+            for line in rally_res["match_log"][:-1]:
+                match_log.append(f"> {line}")
+        match_log.append(f"{emoji} {rally_res['match_log'][-1]}")
 
         teams[scoring_team]["score"] += 1
-        if teams[scoring_team]["score"] >= 5:
+
+        is_match_over = (rallies_played >= max_rallies if totc else teams[scoring_team]["score"] >= 5)
+        if is_match_over:
             break
 
         if scoring_team != serving_team:
             teams[serving_team]["pinch"] = False
             serving_team = scoring_team
-            new_rot, new_pinch, log_msg = _handle_side_out(teams[serving_team]["stats"], teams[serving_team]["rot"])
+            new_rot, new_pinch, log_msg = _handle_side_out(
+                teams[serving_team]["stats"], teams[serving_team]["rot"]
+            )
             teams[serving_team]["rot"] = new_rot
             teams[serving_team]["pinch"] = new_pinch
             match_log.append(log_msg)
 
-    rounded_user_metrics = {metric_key: round(value, 2) for metric_key, value in total_user_metrics.items()}
+    if totc:
+        return {
+            "match_log": match_log,
+            "user_metrics": {metric_key: round(value) for metric_key, value in total_user_metrics.items()},
+        }
 
     return {
         "user_score": teams["user"]["score"],
         "opponent_score": teams["opponent"]["score"],
         "match_log": match_log,
-        "user_metrics": rounded_user_metrics,
     }
