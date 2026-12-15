@@ -15,14 +15,9 @@ def unpack_opponent_team(opponent_data: dict) -> tuple[dict, list[dict], dict]:
     slot_to_id = {slot: p_data["id"] for slot, p_data in lineup.items() if "id" in p_data}
     return lineup, cards_list, slot_to_id
 
-def _build_opponent_card_info(card: dict, config: dict, level: int = None, resonance: int = None) -> dict:
-    min_lvl, max_lvl = config["level_range"]
-    min_res, max_res = config["resonance_range"]
 
-    card_level = level if level is not None else random.randint(min_lvl, max_lvl)
-    card_resonance = resonance if resonance is not None else random.randint(min_res, max_res)
-
-    scaled_stats = calculate_card_stats(card["base_stats"], card_level, card["rarity"], card_resonance)
+def _build_opponent_card_info(card: dict, level: int, resonance: int) -> dict:
+    scaled_stats = calculate_card_stats(card["base_stats"], level, card["rarity"], resonance)
 
     card_info = {
         "id": card["id"],
@@ -30,15 +25,33 @@ def _build_opponent_card_info(card: dict, config: dict, level: int = None, reson
         "school": card["school"],
         "position": card["position"],
         "rarity": card["rarity"],
-        "level": card_level,
-        "resonance": card_resonance,
-        "scaled_stats": scaled_stats
+        "level": level,
+        "resonance": resonance,
+        "scaled_stats": scaled_stats,
     }
 
     if card["position"] == "S":
         card_info["specialty_id"] = card["specialty_id"]
 
     return card_info
+
+
+def build_preset_team(preset_data: dict) -> dict:
+    """Builds an opponent-compatible dict {'lineup': ..., 'cards_list': ...} from a preset team config."""
+    raw_lineup = preset_data["lineup"]
+    preset_lineup = {}
+    preset_cards_list = []
+
+    for slot, slot_cfg in raw_lineup.items():
+        card = CARDS_BY_ID[slot_cfg["card_id"]]
+        card_info = _build_opponent_card_info(card, level=slot_cfg["level"], resonance=slot_cfg["resonance"])
+        preset_lineup[slot] = card_info
+        preset_cards_list.append(card_info)
+
+    return {
+        "lineup": preset_lineup,
+        "cards_list": preset_cards_list,
+    }
 
 
 def generate_opponent_team(difficulty: str) -> dict:
@@ -162,7 +175,9 @@ def generate_opponent_team(difficulty: str) -> dict:
             ]
             chosen_card = random.choice(fallback_cards)
 
-        card_info = _build_opponent_card_info(chosen_card, config)
+        card_level = random.randint(min_lvl, max_lvl)
+        card_resonance = random.randint(min_res, max_res)
+        card_info = _build_opponent_card_info(chosen_card, level=card_level, resonance=card_resonance)
         opponent_lineup[slot] = card_info
         opponent_cards_list.append(card_info)
 
@@ -198,9 +213,7 @@ def generate_opponent_team(difficulty: str) -> dict:
                 )
 
                 if ps_scaled_stats["serve"] > weakest_data["scaled_stats"]["serve"]:
-                    ps_card_info = _build_opponent_card_info(
-                        chosen_ps_card, config, level=ps_level, resonance=ps_resonance
-                    )
+                    ps_card_info = _build_opponent_card_info(chosen_ps_card, level=ps_level, resonance=ps_resonance)
                     opponent_lineup["pinch_server"] = ps_card_info
                     opponent_cards_list.append(ps_card_info)
 
