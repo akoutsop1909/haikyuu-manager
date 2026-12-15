@@ -172,8 +172,7 @@ class MatchScreenView(BaseCardRosterView):
             rewards_line = self._format_reward_line(rew, prefix="🎁 **Rewards:** ", sep="  ")
 
             score_section = (
-                f"🆚 **Final Score:**\n"
-                f"{user_team_name} `{res['user_score']}` - `{res['opponent_score']}` {opp_team_name}\n"
+                f"🆚 **{user_team_name}** `{res['user_score']}` - `{res['opponent_score']}` **{opp_team_name}**\n"
                 f"{rewards_line}"
             )
 

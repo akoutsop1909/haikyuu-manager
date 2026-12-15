@@ -199,6 +199,9 @@
       }
     }
   },
+  "TOTC": {
+    "max_rallies": 10
+  },
   "TOKYO_TRIP": {
     "min_r_sr_owned": 17,
     "allowed_rarities": [

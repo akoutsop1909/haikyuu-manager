@@ -132,7 +132,7 @@ class TripScreenView(BaseCardRosterView):
             f"+{rewards.coins_per_milestone:,} {COIN_EMOJI}   +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
             f"• Max Duration Bonus ({MAX_DURATION_HOURS}h): +{MAX_DURATION_BONUS_VOUCHERS} {VOUCHER_EMOJI}\n"
             f"• Exhaustion: {EXHAUSTION_HOURS}h upon claim\n"
-            f"*(Note: Lineup and exhausted players are hidden)*"
+            f"*(Note: {RARITY_LABEL} only; lineup & exhausted hidden)*"
         )
         return squad_str + warning_str + reward_preview
 

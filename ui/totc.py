@@ -3,14 +3,16 @@ from pathlib import Path
 import discord
 
 from database import get_lineups, get_user_cards, get_totc_rotation_info, get_user_totc_stats, reset_totc_periods, record_totc_match
-from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG
+from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG, TOTC_CONFIG
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
 from engine.opponent_generator import build_preset_team, unpack_opponent_team
 from ui.utils import BaseCardRosterView, CardSelectMenu,LineupSelectMenu, add_card_metadata_fields, calculate_team_context, \
     create_card_embed, format_lineup_court_display, get_banner_file, lock_view_ui, shorten_log_names
 
+# Load TOTC configurations & item metadata shortcuts
 DEFAULT_LINEUP_NAME = TEAM_CONFIG["default_lineup_name_format"]
+MAX_RALLIES = TOTC_CONFIG["max_rallies"]
 
 
 class TotcScreenView(BaseCardRosterView):
@@ -68,6 +70,7 @@ class TotcScreenView(BaseCardRosterView):
                 title=f"{self.current_opponent['emoji']} Top of the Court - {self.current_opponent['name']}",
                 description=(
                     f"• **Specialty:** 🎯 {ctx['active_specialty_name']}\n"
+                    f"• **Rallies:** ⏱️ {MAX_RALLIES}\n"
                     f"• **Next Opponent:** ⏳ <t:{self.next_rotation_ts}:R>"
                 ),
             )
@@ -77,7 +80,7 @@ class TotcScreenView(BaseCardRosterView):
                 value=(
                     f"**Weekly Points:** {self.totc_stats.get('totc_weekly_points', 0):,}\n"
                     f"**Weekly Best:** {self.totc_stats.get('totc_weekly_best_points', 0):,}\n"
-                    f"*Play daily to push your weekly points higher.*"
+                    f"*Play daily to push your points higher.*"
                 ),
                 inline=False,
             )
@@ -95,8 +98,7 @@ class TotcScreenView(BaseCardRosterView):
 
             record_note = getattr(self, "_match_record_note", "")
             score_section = (
-                f"🆚 **Final Score:**\n"
-                f"{user_team_name} `{res['user_score']}` - `{res['opponent_score']}` {self.current_opponent['name']}\n"
+                f"🆚 **{user_team_name}** vs **{self.current_opponent['name']}**\n"
                 f"👑 **Match Points:** {match_points:,}{record_note}"
             )
 
@@ -153,7 +155,7 @@ class TotcScreenView(BaseCardRosterView):
 
             can_quick_clear = weekly_points > 0 and best_daily_points < weekly_best_points
 
-            # Row 0: Challenge & Skip buttons
+            # Row 0: Challenge & Quick Clear buttons
             btn_challenge = discord.ui.Button(label="Challenge", style=discord.ButtonStyle.success, row=0)
             btn_quick_clear = discord.ui.Button(label="Quick Clear", style=discord.ButtonStyle.primary,
                                                 emoji="⚡", disabled=not can_quick_clear, row=0)
@@ -251,7 +253,7 @@ class TotcScreenView(BaseCardRosterView):
             opponent_cards=opp_cards_list,
         )
 
-        self.latest_match_result = run_match_simulation(user_stats, opponent_stats)
+        self.latest_match_result = run_match_simulation(user_stats, opponent_stats, totc=True, max_rallies=MAX_RALLIES)
 
         prev_daily_best = self.totc_stats.get("totc_best_daily_points", 0)
         prev_weekly_best = self.totc_stats.get("totc_weekly_best_points", 0)
