@@ -113,9 +113,10 @@ def enhance_tweet_formatting(text: str) -> str:
     if not text:
         return ""
 
-    # Strip accidental code blocks, blockquotes, and lone structural artifacts
+    # Strip accidental code blocks, backticks, blockquotes, and lone structural artifacts
     text = re.sub(r"^[ \t]*```[a-zA-Z0-9_-]*[ \t]*\r?\n?", "", text, flags=re.MULTILINE)
     text = re.sub(r"\r?\n?[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE)
+    text = re.sub(r"`+", "", text)
     text = re.sub(r"^(?:>[ \t]*|[ \t]*[*•\->][ \t]*)$", "", text, flags=re.MULTILINE).strip()
 
     # Unbold emoji-wrapped lines and standalone 【...】 lines
