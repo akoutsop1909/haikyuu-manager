@@ -35,7 +35,7 @@ USER_METRICS = {
     "incoming_power": 0.0,
     "receive_points": 0.0,
     "set_points": 0.0,
-    "mitigated_power": 0.0,
+    "block_points": 0.0,
 }
 
 # ==============================================================================
@@ -507,7 +507,7 @@ def block_phase(
             return {
                 "outcome": "kill_block",
                 "quality": quality,
-                "kill_block_points": block_roll,
+                "block_points": block_roll,
                 "message": f"Kill block by **{blocker_name}** and the front row!"
             }
 
@@ -526,6 +526,7 @@ def block_phase(
         "outcome": "in-play",
         "quality": quality,
         "mitigated_power": mitigated_power,
+        "block_points": block_roll,
         "spiker_name": spiker_name,
         "message": f"A **{quality}** block by **{blocker_name}**!"
     }
@@ -688,12 +689,12 @@ def simulate_single_rally(
 
         if block_res["outcome"] == "kill_block":
             if defense_side == "user":
-                user_metrics["mitigated_power"] += block_res["kill_block_points"]
+                user_metrics["block_points"] += block_res["block_points"]
             match_log.append(block_res["message"])
             return {"scoring_team": defense_side, "match_log": match_log, "user_metrics": user_metrics}
 
         if block_res["outcome"] == "in-play" and defense_side == "user":
-            user_metrics["mitigated_power"] += block_res["mitigated_power"]
+            user_metrics["block_points"] += block_res["block_points"]
 
         if debug:
             match_log.append(block_res["message"])

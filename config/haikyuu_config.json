@@ -200,7 +200,15 @@
     }
   },
   "TOTC": {
-    "max_rallies": 10
+    "max_rallies": 10,
+    "milestones": [
+      { "points": 15000, "rewards": {} },
+      { "points": 50000, "rewards": {} },
+      { "points": 100000, "rewards": {} },
+      { "points": 180000, "rewards": {} },
+      { "points": 280000, "rewards": {} },
+      { "points": 450000, "rewards": {} }
+    ]
   },
   "TOKYO_TRIP": {
     "min_r_sr_owned": 17,

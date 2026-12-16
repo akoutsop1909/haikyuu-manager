@@ -1,3 +1,4 @@
+import statistics
 from helpers import create_dummy_team, create_asymmetric_team, add_pinch_server
 from engine.match_simulation import simulate_single_rally, run_match_simulation
 
@@ -203,6 +204,62 @@ def test_chained_block_audit():
     assert 13.0 <= poor_pct <= 24.0, f"UNBALANCED: Chained block poor rate of {poor_pct}% is out of bounds!"
     print(" -> [PASS] Chained Block Audit passed.\n")
 
+def test_totc_user_metrics_progression():
+    print("Testing TOTC User Metrics Percentiles (200 / 600 / 1200 vs 600 Opponent)...")
+
+    opponent = create_dummy_team(serve_val=600, receive_val=600, set_val=600, spike_val=600, block_val=600)
+    tiers = [
+        ("Early-Game (200)", 200),
+        ("Mid-Game (600)", 600),
+        ("End-Game (1200)", 1200),
+    ]
+
+    metric_keys = ["incoming_power", "receive_points", "set_points", "block_points"]
+    tier_pcts = {}
+
+    for label, stat_val in tiers:
+        user_team = create_dummy_team(
+            serve_val=stat_val,
+            receive_val=stat_val,
+            set_val=stat_val,
+            spike_val=stat_val,
+            block_val=stat_val,
+        )
+
+        total_runs_points = []
+        metric_runs = {key: [] for key in metric_keys}
+
+        for _ in range(TOTAL_RUNS):
+            res = run_match_simulation(user_team, opponent, debug=False, totc=True, max_rallies=10)
+            metrics = res["user_metrics"]
+            for key in metric_keys:
+                metric_runs[key].append(metrics[key])
+            total_runs_points.append(sum(metrics[key] for key in metric_keys))
+
+        # statistics.quantiles(..., n=100) returns 99 cut points: index 24 = P25, 49 = P50, 74 = P75, 89 = P90
+        pcts = statistics.quantiles(total_runs_points, n=100)
+        p25, p50, p75, p90 = pcts[24], pcts[49], pcts[74], pcts[89]
+        tier_pcts[label] = {"p25": p25, "p50": p50, "p75": p75, "p90": p90}
+
+        per_metric_p50 = ", ".join(
+            f"{key}: {statistics.quantiles(metric_runs[key], n=100)[49]:.1f}"
+            for key in metric_keys
+        )
+        print(
+            f" -> {label}: P25={p25:.1f} | P50={p50:.1f} | P75={p75:.1f} | P90={p90:.1f} "
+            f"(P50 breakdown -> {per_metric_p50})"
+        )
+
+    assert tier_pcts["Early-Game (200)"]["p50"] < tier_pcts["Mid-Game (600)"]["p50"], (
+        "UNEXPECTED: Mid-game (600) P50 did not exceed early-game (200) P50!"
+    )
+    assert tier_pcts["Mid-Game (600)"]["p50"] < tier_pcts["End-Game (1200)"]["p50"], (
+        "UNEXPECTED: End-game (1200) P50 did not exceed mid-game (600) P50!"
+    )
+    assert tier_pcts["End-Game (1200)"]["p90"] > tier_pcts["End-Game (1200)"]["p75"], (
+        "UNEXPECTED: End-game P90 is not above P75!"
+    )
+    print(" -> [PASS] TOTC user metrics percentiles scale upward cleanly.\n")
 
 def test_full_match_simulation_log():
     print("Testing Full Match Simulation & Printing Match Log (First to 5 Points)...")
@@ -251,6 +308,7 @@ if __name__ == "__main__":
         ("Chained Set Audit", test_chained_set_audit),
         ("Chained Spike Audit", test_chained_spike_audit),
         ("Chained Block Audit", test_chained_block_audit),
+        ("TOTC User Metrics Progression", test_totc_user_metrics_progression),
         ("Full Match Simulation Log", test_full_match_simulation_log)
     ]
 

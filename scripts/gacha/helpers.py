@@ -1,13 +1,13 @@
 def create_dummy_team(serve_val=100, receive_val=100, set_val=100, spike_val=100, block_val=100):
     """Helper to quickly spin up a team with flat stats for edge testing."""
     return {
-        "setter": {"name": "TestSetter", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
-        "opposite": {"name": "TestOpposite", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
-        "wing_spiker_1": {"name": "TestWS1", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
-        "wing_spiker_2": {"name": "TestWS2", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
-        "middle_blocker_1": {"name": "TestMB1", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
-        "middle_blocker_2": {"name": "TestMB2", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
-        "libero": {"name": "TestLibero", "serve": 0, "receive": receive_val, "set": set_val, "spike": 0, "block": 0}
+        "setter": {"name": "TestSetter", "position": "S", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
+        "opposite": {"name": "TestOpposite", "position": "OP", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
+        "wing_spiker_1": {"name": "TestWS1", "position": "WS", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
+        "wing_spiker_2": {"name": "TestWS2", "position": "WS", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
+        "middle_blocker_1": {"name": "TestMB1", "position": "MB", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
+        "middle_blocker_2": {"name": "TestMB2", "position": "MB", "serve": serve_val, "receive": receive_val, "set": set_val, "spike": spike_val, "block": block_val},
+        "libero": {"name": "TestLibero", "position": "L", "serve": 0, "receive": receive_val, "set": set_val, "spike": 0, "block": 0}
     }
 
 
@@ -18,6 +18,7 @@ def create_asymmetric_team(base_serve=100, base_receive=200, base_set=100, base_
     # Override whichever position you pass into carry_position
     team[carry_position] = {
         "name": f"God{carry_position.capitalize()}",
+        "position": team[carry_position]["position"],
         "serve": carry_serve,
         "receive": carry_receive,
         "set": carry_set,

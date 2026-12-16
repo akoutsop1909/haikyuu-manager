@@ -20,7 +20,7 @@ A multipurpose Discord bot featuring automated Japanese-to-English Twitter/X tra
 * 📄 **JSON Data**: Card stats and boosts, and opponent files
 
 **Planned (Not Started):**
-* 🏆 **Tourneys**: Tournament systems
+* 📖 **Story**: Story mode system
 * 🎴 **Collection**: Card browser
 * ❓ **Help**: In-bot guides
 
