@@ -16,8 +16,8 @@ from engine.opponent_generator import generate_opponent_team
 # Import all pre-loaded static configurations and lookup dictionaries
 from engine.data_loader import (
     CARDS_BY_ID, CARDS_BY_RARITY, BIRTHDAYS_BY_DATE, TOTC_OPPONENTS,
-    STARTER_PACK, DAILY_REWARD, BIRTHDAY_REWARD, SCOUT_CONFIG,
-    TRAINING_CONFIG, TEAM_CONFIG, MATCH_CONFIG, TOKYO_TRIP_CONFIG, ADMIN_PACK, ALL_SLOTS
+    STARTER_PACK, DAILY_REWARD, BIRTHDAY_REWARD, SCOUT_CONFIG, TRAINING_CONFIG,
+    TEAM_CONFIG, MATCH_CONFIG, TOTC_CONFIG, TOKYO_TRIP_CONFIG, ADMIN_PACK, ALL_SLOTS
 )
 
 # Connection pool setup
@@ -89,6 +89,7 @@ async def init_db_pool():
                 totc_last_points INT DEFAULT 0,
                 totc_last_daily_date DATE,
                 totc_last_week_number BIGINT,
+                totc_last_rewarded_points INT DEFAULT 0,
 
                 interhigh_floor INT DEFAULT 1,
                 karasuno_nekoma_floor INT DEFAULT 1,
@@ -965,6 +966,66 @@ async def record_totc_match(user_id: int, points: int) -> None:
                 today_date,
                 week_number,
             )
+
+
+async def apply_totc_milestone_rewards(user_id: int):
+    """
+    Checks weekly TOTC points against all milestones and applies any newly
+    crossed milestone rewards atomically, even if multiple milestones are
+    cleared in a single run.
+    """
+    totals = {
+        "scout_coins": 0,
+        "practice_balls": 0,
+        "drink_vouchers": 0,
+        "sports_drinks": 0,
+    }
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                """
+                SELECT totc_weekly_points, totc_last_rewarded_points
+                FROM users
+                WHERE user_id = $1
+                FOR UPDATE
+                """,
+                user_id,
+            )
+
+            weekly_points = row["totc_weekly_points"]
+            last_rewarded = row["totc_last_rewarded_points"]
+            new_last_rewarded = last_rewarded
+
+            for milestone in TOTC_CONFIG["milestones"]:
+                threshold = milestone["points"]
+                if last_rewarded < threshold <= weekly_points:
+                    rew = milestone["rewards"]
+                    totals["scout_coins"] += rew["scout_coins"]
+                    totals["practice_balls"] += rew["practice_balls"]
+                    totals["drink_vouchers"] += rew["drink_vouchers"]
+                    totals["sports_drinks"] += rew["sports_drinks"]
+                    if threshold > new_last_rewarded:
+                        new_last_rewarded = threshold
+
+            if new_last_rewarded > last_rewarded:
+                await conn.execute(
+                    """
+                    UPDATE users
+                    SET scout_coins = scout_coins + $2,
+                        practice_balls = practice_balls + $3,
+                        drink_vouchers = drink_vouchers + $4,
+                        sports_drinks = sports_drinks + $5,
+                        totc_last_rewarded_points = $6
+                    WHERE user_id = $1
+                    """,
+                    user_id,
+                    totals["scout_coins"],
+                    totals["practice_balls"],
+                    totals["drink_vouchers"],
+                    totals["sports_drinks"],
+                    new_last_rewarded,
+                )
 
 # ==============================================================================
 # 8. TOKYO TRIP

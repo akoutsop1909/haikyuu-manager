@@ -2,8 +2,9 @@ import asyncio
 from pathlib import Path
 import discord
 
-from database import get_lineups, get_user_cards, get_totc_rotation_info, get_user_totc_stats, reset_totc_periods, record_totc_match
-from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG, TOTC_CONFIG
+from database import get_lineups, get_user_cards, get_totc_rotation_info, get_user_totc_stats, reset_totc_periods, \
+    record_totc_match, apply_totc_milestone_rewards
+from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG, TOTC_CONFIG, ITEM_METADATA
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
 from engine.opponent_generator import build_preset_team, unpack_opponent_team
@@ -13,6 +14,18 @@ from ui.utils import BaseCardRosterView, CardSelectMenu,LineupSelectMenu, add_ca
 # Load TOTC configurations & item metadata shortcuts
 DEFAULT_LINEUP_NAME = TEAM_CONFIG["default_lineup_name_format"]
 MAX_RALLIES = TOTC_CONFIG["max_rallies"]
+MILESTONES = TOTC_CONFIG["milestones"]
+
+COIN_PLURAL = ITEM_METADATA["coin"]["plural"]
+COIN_EMOJI = ITEM_METADATA["coin"]["emoji"]
+BALL_PLURAL = ITEM_METADATA["ball"]["plural"]
+BALL_EMOJI = ITEM_METADATA["ball"]["emoji"]
+VOUCHER_SINGULAR = ITEM_METADATA["voucher"]["singular"]
+VOUCHER_PLURAL = ITEM_METADATA["voucher"]["plural"]
+VOUCHER_EMOJI = ITEM_METADATA["voucher"]["emoji"]
+DRINK_SINGULAR = ITEM_METADATA["drink"]["singular"]
+DRINK_PLURAL = ITEM_METADATA["drink"]["plural"]
+DRINK_EMOJI = ITEM_METADATA["drink"]["emoji"]
 
 
 class TotcScreenView(BaseCardRosterView):
@@ -74,6 +87,50 @@ class TotcScreenView(BaseCardRosterView):
                     f"• **Next Opponent:** ⏳ <t:{self.next_rotation_ts}:R>"
                 ),
             )
+
+            weekly_points = self.totc_stats.get("totc_weekly_points", 0)
+            cleared_count = 0
+            next_milestone = None
+            earned = {"scout_coins": 0, "practice_balls": 0, "drink_vouchers": 0, "sports_drinks": 0}
+
+            for milestone in MILESTONES:
+                if weekly_points >= milestone["points"]:
+                    cleared_count += 1
+                    for key in earned:
+                        earned[key] += milestone["rewards"][key]
+                elif next_milestone is None:
+                    next_milestone = milestone
+
+            if next_milestone is None:
+                progress_value = "All milestones complete! Great work this week."
+            else:
+                target_pts = next_milestone["points"]
+                n_rew = next_milestone["rewards"]
+                next_parts = [
+                    f"+{n_rew['scout_coins']:,} {COIN_EMOJI}" if n_rew["scout_coins"] > 0 else "",
+                    f"+{n_rew['practice_balls']:,} {BALL_EMOJI}" if n_rew["practice_balls"] > 0 else "",
+                    f"+{n_rew['drink_vouchers']} {VOUCHER_EMOJI}" if n_rew["drink_vouchers"] > 0 else "",
+                    f"+{n_rew['sports_drinks']} {DRINK_EMOJI}" if n_rew["sports_drinks"] > 0 else "",
+                ]
+                progress_value = (
+                    f"Milestones: {cleared_count}/{len(MILESTONES)}\n"
+                    f"Next milestone: **{target_pts:,}** pts ({target_pts - weekly_points:,} left)\n"
+                    f"Next gain: {' | '.join(p for p in next_parts if p)}"
+                )
+
+            reward_lines = [
+                f"{COIN_EMOJI} **{earned['scout_coins']:,}** {COIN_PLURAL}",
+                f"{BALL_EMOJI} **{earned['practice_balls']:,}** {BALL_PLURAL}",
+            ]
+            if earned["drink_vouchers"] > 0:
+                label = VOUCHER_SINGULAR if earned["drink_vouchers"] == 1 else VOUCHER_PLURAL
+                reward_lines.append(f"{VOUCHER_EMOJI} **{earned['drink_vouchers']}** {label}")
+            if earned["sports_drinks"] > 0:
+                label = DRINK_SINGULAR if earned["sports_drinks"] == 1 else DRINK_PLURAL
+                reward_lines.append(f"{DRINK_EMOJI} **{earned['sports_drinks']}** {label}")
+
+            embed.add_field(name="Progress", value=progress_value, inline=True)
+            embed.add_field(name="Rewards Earned", value="\n".join(reward_lines), inline=True)
 
             embed.add_field(
                 name="👑 This week's Performance",
@@ -231,6 +288,7 @@ class TotcScreenView(BaseCardRosterView):
         self.totc_stats = await get_user_totc_stats(self.user_id)
         weekly_best_points = self.totc_stats.get("totc_weekly_best_points", 0)
         await record_totc_match(self.user_id, weekly_best_points)
+        await apply_totc_milestone_rewards(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
         await self.update_screen(interaction)
 
@@ -260,6 +318,7 @@ class TotcScreenView(BaseCardRosterView):
 
         points = int(sum(self.latest_match_result["user_metrics"].values()))
         await record_totc_match(self.user_id, points)
+        await apply_totc_milestone_rewards(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
 
         self._match_record_note = ""
@@ -267,8 +326,6 @@ class TotcScreenView(BaseCardRosterView):
             self._match_record_note = " *(New Weekly Best!)*"
         elif points > prev_daily_best:
             self._match_record_note = " *(New Daily Best!)*"
-
-        # TODO: Apply TOTC match rewards once reward rules are ready
 
         self.state = "match_results"
         self.selected_card_id = None

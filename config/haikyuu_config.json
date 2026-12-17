@@ -202,12 +202,60 @@
   "TOTC": {
     "max_rallies": 10,
     "milestones": [
-      { "points": 15000, "rewards": {} },
-      { "points": 50000, "rewards": {} },
-      { "points": 100000, "rewards": {} },
-      { "points": 180000, "rewards": {} },
-      { "points": 280000, "rewards": {} },
-      { "points": 450000, "rewards": {} }
+      {
+        "points": 15000,
+        "rewards": {
+          "scout_coins": 50,
+          "practice_balls": 500,
+          "drink_vouchers": 0,
+          "sports_drinks": 0
+        }
+      },
+      {
+        "points": 50000,
+        "rewards": {
+          "scout_coins": 100,
+          "practice_balls": 1250,
+          "drink_vouchers": 0,
+          "sports_drinks": 0
+        }
+      },
+      {
+        "points": 100000,
+        "rewards": {
+          "scout_coins": 150,
+          "practice_balls": 2500,
+          "drink_vouchers": 0,
+          "sports_drinks": 0
+        }
+      },
+      {
+        "points": 180000,
+        "rewards": {
+          "scout_coins": 200,
+          "practice_balls": 4000,
+          "drink_vouchers": 5,
+          "sports_drinks": 0
+        }
+      },
+      {
+        "points": 280000,
+        "rewards": {
+          "scout_coins": 300,
+          "practice_balls": 6500,
+          "drink_vouchers": 5,
+          "sports_drinks": 0
+        }
+      },
+      {
+        "points": 450000,
+        "rewards": {
+          "scout_coins": 450,
+          "practice_balls": 10000,
+          "drink_vouchers": 0,
+          "sports_drinks": 1
+        }
+      }
     ]
   },
   "TOKYO_TRIP": {
