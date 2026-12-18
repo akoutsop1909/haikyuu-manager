@@ -123,7 +123,7 @@ class TotcScreenView(BaseCardRosterView):
                 progress_value = (
                     f"Milestones: {cleared_count}/{len(MILESTONES)}\n"
                     f"Next milestone: **{target_pts:,}** pts ({target_pts - weekly_points:,} left)\n"
-                    f"Next gain: {'   '.join(p for p in next_parts if p)}\n"
+                    f"Next gain: {' '.join(p for p in next_parts if p)}\n"
                     f"{DRINK_EMOJI} +{drink_amt} {drink_label} at {last_milestone['points']:,} pts"
                 )
 

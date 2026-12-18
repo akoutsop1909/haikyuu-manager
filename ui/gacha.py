@@ -49,7 +49,7 @@ class UserHomeView(discord.ui.View):
 
         if daily.claimed:
             header = "**Daily Reward Claimed!**"
-            rewards = f"+{daily.scout_coins:,} {COIN_EMOJI}   +{daily.practice_balls:,} {BALL_EMOJI}\n"
+            rewards = f"+{daily.scout_coins:,} {COIN_EMOJI} +{daily.practice_balls:,} {BALL_EMOJI}\n"
         else:
             header = "**Daily Already Claimed**"
             rewards = ""
@@ -82,7 +82,7 @@ class UserHomeView(discord.ui.View):
                 name=title,
                 value=(
                     f"{names_list}\n"
-                    f"+{birthday.scout_coins:,} {COIN_EMOJI}   +{birthday.practice_balls:,} {BALL_EMOJI}{bonus_text}"
+                    f"+{birthday.scout_coins:,} {COIN_EMOJI} +{birthday.practice_balls:,} {BALL_EMOJI}{bonus_text}"
                 ),
                 inline=False
             )
@@ -101,7 +101,7 @@ class UserHomeView(discord.ui.View):
             embed.add_field(
                 name="Starter Pack Received",
                 value=(
-                    f"+{STARTER_PACK['scout_coins']:,} {COIN_EMOJI}   +{STARTER_PACK['practice_balls']:,} {BALL_EMOJI}\n\n"
+                    f"+{STARTER_PACK['scout_coins']:,} {COIN_EMOJI} +{STARTER_PACK['practice_balls']:,} {BALL_EMOJI}\n\n"
                     f"**Starter Team**\n"
                     f"{team_lines}"
                 ),

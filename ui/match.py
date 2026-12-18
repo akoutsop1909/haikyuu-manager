@@ -364,7 +364,7 @@ class MatchScreenView(BaseCardRosterView):
             f"+{rew['practice_balls']:,} {BALL_EMOJI}",
             f"+{rew['voucher_scraps']:,} {SCRAP_EMOJI}",
         ]
-        return f"{prefix} {"   ".join(parts)}"
+        return f"{prefix} {" ".join(parts)}"
 
     def _set_opponent(self, opponent_data: dict | None):
         self.current_opponent = opponent_data or {}

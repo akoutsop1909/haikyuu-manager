@@ -126,10 +126,10 @@ class TripScreenView(BaseCardRosterView):
         reward_preview = (
             f"\n\n**Trip Rules & Rewards:**\n"
             f"• Rewards per Rarity:\n"
-            f"  ▫️ R: +{R_R['scout_coins']} {COIN_EMOJI}   +{R_R['practice_balls']} {BALL_EMOJI}\n"
-            f"  ▫️ SR: +{SR_R['scout_coins']} {COIN_EMOJI}   +{SR_R['practice_balls']} {BALL_EMOJI}\n"
+            f"  ▫️ R: +{R_R['scout_coins']} {COIN_EMOJI} +{R_R['practice_balls']} {BALL_EMOJI}\n"
+            f"  ▫️ SR: +{SR_R['scout_coins']} {COIN_EMOJI} +{SR_R['practice_balls']} {BALL_EMOJI}\n"
             f"• Rewards (every {INTERVAL_HOURS}h, max {rewards.max_milestones}): "
-            f"+{rewards.coins_per_milestone:,} {COIN_EMOJI}   +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
+            f"+{rewards.coins_per_milestone:,} {COIN_EMOJI} +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
             f"• Max Duration Bonus ({MAX_DURATION_HOURS}h): +{MAX_DURATION_BONUS_VOUCHERS} {VOUCHER_EMOJI}\n"
             f"• Exhaustion: {EXHAUSTION_HOURS}h upon claim\n"
             f"*(Note: {RARITY_LABEL} only; lineup & exhausted hidden)*"
@@ -172,7 +172,7 @@ class TripScreenView(BaseCardRosterView):
                 progress_value = (
                     f"Milestones: {rewards.current_milestones}/{rewards.max_milestones}\n"
                     f"Next milestone: <t:{rewards.next_milestone_ts}:R>\n"
-                    f"Next gain: +{rewards.coins_per_milestone:,} {COIN_EMOJI}   +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
+                    f"Next gain: +{rewards.coins_per_milestone:,} {COIN_EMOJI} +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
                     f"{VOUCHER_EMOJI} +{MAX_DURATION_BONUS_VOUCHERS} {voucher_label}: <t:{rewards.max_duration_ts}:R>"
                 )
                 rewards_value = (
