@@ -68,6 +68,28 @@ def shorten_log_names(entry: str) -> str:
 
     return re.sub(r"\*\*(.+?)\*\*", _replace_bold, entry)
 
+
+def format_match_log_field_value(match_log: list[str], max_len: int = 1024) -> str:
+    """Shortens rally log entries and truncates to fit Discord's embed field limit."""
+    notice = "\n*(...later rallies skipped)*"
+    lines: list[str] = []
+    current_len = 0
+
+    for entry in match_log:
+        short_entry = shorten_log_names(entry)
+        # Account for the "\n" separator that join() will insert between lines
+        sep_len = 1 if lines else 0
+
+        if current_len + sep_len + len(short_entry) + len(notice) > max_len:
+            lines.append(notice)
+            break
+
+        lines.append(short_entry)
+        current_len += sep_len + len(short_entry)
+
+    return "\n".join(lines)
+
+
 def get_short_name(full_name: str | None) -> str:
     """Formats full player name into 'F. LastName' (e.g., 'Tobio Kageyama' -> 'T. Kageyama')."""
     if not full_name:
@@ -364,6 +386,29 @@ def add_card_metadata_fields(
 
             embed.add_field(name=title, value="\n".join(bond_lines), inline=False)
 
+    return embed
+
+
+def build_lineup_card_preview_embed(
+    target_card: dict | None,
+    team_data: dict,
+    user_cards: list[dict],
+    boosted_stats_map: dict | None = None,
+) -> discord.Embed | None:
+    if not target_card:
+        return None
+
+    target_slot = next((slot for slot, cid in team_data.items() if cid == target_card["id"]), None)
+    stats_map = boosted_stats_map or {}
+    card_stats = stats_map.get(target_slot, target_card["scaled_stats"])
+
+    valid_card_ids = {c["id"] for c in user_cards}
+    active_lineup_card_ids = {
+        cid for slot in STARTING_SLOTS if (cid := team_data.get(slot)) in valid_card_ids
+    }
+
+    embed = create_card_embed(target_card, extra_stats=card_stats, show_quote=False)
+    add_card_metadata_fields(embed, target_card, active_lineup_card_ids=active_lineup_card_ids)
     return embed
 
 # ==============================================================================

@@ -13,10 +13,10 @@ A multipurpose Discord bot featuring automated Japanese-to-English Twitter/X tra
 * 🏋️ **Train**: Card leveling & resonance upgrades
 * 📋 **Team**: Custom lineup management
 * ⚔️ **Match**: PvE match engine
+* 👑 **TOTC**: Top of the Court mode
 * 🚌 **Trip**: Tokyo training camp idle rewards
 
 **In Active Development:**
-* 👑 **TOTC**: Top of the Court mode
 * 📄 **JSON Data**: Card stats and boosts, and opponent files
 
 **Planned (Not Started):**

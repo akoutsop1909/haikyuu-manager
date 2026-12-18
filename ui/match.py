@@ -8,7 +8,7 @@ from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
 from engine.opponent_generator import unpack_opponent_team
 from ui.utils import lock_view_ui, format_lineup_court_display, format_resonance_badge, format_number, get_short_name, \
-    shorten_log_names, create_card_embed, calculate_team_context, add_card_metadata_fields, LineupSelectMenu, \
+    format_match_log_field_value, build_lineup_card_preview_embed, calculate_team_context, LineupSelectMenu, \
     CardSelectMenu, BaseCardRosterView
 
 DIFFICULTY_EMOJIS = {"Casual": "🌱", "Easy": "👟", "Normal": "⚡", "Hard": "💥", "Nightmare": "💀"}
@@ -181,41 +181,17 @@ class MatchScreenView(BaseCardRosterView):
                 description=score_section,
             )
 
-            max_len = 1024
-            notice = "\n*(...later rallies skipped)*"
-            lines: list[str] = []
-            current_len = 0
-
-            for entry in res["match_log"]:
-                short_entry = shorten_log_names(entry)
-
-                if current_len + len(short_entry) + len(notice) > max_len:
-                    lines.append(notice)
-                    break
-
-                lines.append(short_entry)
-                current_len += len(short_entry)
-
-            log_text = "\n".join(lines)
-            embed.add_field(name="📜 Match Log", value=log_text, inline=False)
+            embed.add_field(name="📜 Match Log", value=format_match_log_field_value(res["match_log"]), inline=False)
 
         # State 3: Lineup Selection & Card Preview
         elif self.state == "lineup_select":
-            if not target_card:
-                return None
-
             team_data = self.lineups.get(self.selected_lineup_index, {})
-            boosted_stats_map = self._render_boosted_stats
-
-            target_slot = next((slot for slot, cid in team_data.items() if cid == target_card["id"]), None)
-            card_stats = boosted_stats_map.get(target_slot, target_card["scaled_stats"])
-            valid_card_ids = {c["id"] for c in self.user_cards}
-            active_lineup_card_ids = {cid for slot in STARTING_SLOTS if (cid := team_data.get(slot)) in valid_card_ids}
-
-            embed = create_card_embed(target_card, extra_stats=card_stats, show_quote=False)
-            add_card_metadata_fields(embed, target_card, active_lineup_card_ids=active_lineup_card_ids)
-
-            return embed
+            return build_lineup_card_preview_embed(
+                target_card,
+                team_data,
+                self.user_cards,
+                boosted_stats_map=self._render_boosted_stats,
+            )
 
         embed.color = discord.Color.from_rgb(217, 56, 58)
         return embed

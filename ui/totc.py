@@ -1,5 +1,4 @@
 import asyncio
-from pathlib import Path
 import discord
 
 from database import get_lineups, get_user_cards, get_totc_rotation_info, get_user_totc_stats, reset_totc_periods, \
@@ -8,8 +7,8 @@ from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG, TOTC_CONFIG, ITEM_ME
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
 from engine.opponent_generator import build_preset_team, unpack_opponent_team
-from ui.utils import BaseCardRosterView, CardSelectMenu,LineupSelectMenu, add_card_metadata_fields, calculate_team_context, \
-    create_card_embed, format_lineup_court_display, get_banner_file, lock_view_ui, shorten_log_names
+from ui.utils import BaseCardRosterView, CardSelectMenu, LineupSelectMenu, lock_view_ui, calculate_team_context, \
+    build_lineup_card_preview_embed, format_lineup_court_display, format_match_log_field_value, get_banner_file
 
 # Load TOTC configurations & item metadata shortcuts
 DEFAULT_LINEUP_NAME = TEAM_CONFIG["default_lineup_name_format"]
@@ -20,7 +19,6 @@ COIN_PLURAL = ITEM_METADATA["coin"]["plural"]
 COIN_EMOJI = ITEM_METADATA["coin"]["emoji"]
 BALL_PLURAL = ITEM_METADATA["ball"]["plural"]
 BALL_EMOJI = ITEM_METADATA["ball"]["emoji"]
-VOUCHER_SINGULAR = ITEM_METADATA["voucher"]["singular"]
 VOUCHER_PLURAL = ITEM_METADATA["voucher"]["plural"]
 VOUCHER_EMOJI = ITEM_METADATA["voucher"]["emoji"]
 DRINK_SINGULAR = ITEM_METADATA["drink"]["singular"]
@@ -29,17 +27,16 @@ DRINK_EMOJI = ITEM_METADATA["drink"]["emoji"]
 
 
 class TotcScreenView(BaseCardRosterView):
-    def __init__(self, user_id: int, user_cards: list[dict], lineups: dict[int, dict] | None = None,
-                 selected_card_id: str | None = None, initial_opponent: dict | None = None,
-                 next_rotation_ts: int | None = None, totc_stats: dict | None = None):
+    def __init__(self, user_id: int, user_cards: list[dict], next_rotation_ts: int,
+                 lineups: dict[int, dict] | None = None, selected_card_id: str | None = None,
+                 initial_opponent: dict | None = None, totc_stats: dict | None = None):
         super().__init__(user_id, user_cards, selected_card_id)
         self.selected_lineup_index = 1
         self.lineups = lineups or {}
         self._filtered_cards_cache: list[dict] | None = None
         self._render_boosted_stats: dict | None = None
-        self._unpacked_opponent: tuple[dict, list[dict], dict] | None = None
+        self._unpacked_opponent: tuple[list[dict], dict] | None = None
         self._opponent_team_context: dict | None = None
-        self._opponent_attachment: discord.File | None = None
         self.next_rotation_ts = next_rotation_ts
         self.totc_stats = totc_stats or {}
         self._set_opponent(initial_opponent or {})
@@ -58,7 +55,15 @@ class TotcScreenView(BaseCardRosterView):
             get_user_totc_stats(user_id),
         )
 
-        view = cls(user_id, user_cards, lineups, selected_card_id, initial_opponent, next_rotation_ts, totc_stats)
+        view = cls(
+            user_id,
+            user_cards,
+            next_rotation_ts,
+            lineups=lineups,
+            selected_card_id=selected_card_id,
+            initial_opponent=initial_opponent,
+            totc_stats=totc_stats,
+        )
         content, embed, attachments = view._get_screen_payload()
         return view, content, embed, attachments
 
@@ -106,6 +111,9 @@ class TotcScreenView(BaseCardRosterView):
             else:
                 target_pts = next_milestone["points"]
                 n_rew = next_milestone["rewards"]
+                last_milestone = MILESTONES[-1]
+                drink_amt = last_milestone["rewards"]["sports_drinks"]
+                drink_label = DRINK_SINGULAR if drink_amt == 1 else DRINK_PLURAL
                 next_parts = [
                     f"+{n_rew['scout_coins']:,} {COIN_EMOJI}" if n_rew["scout_coins"] > 0 else "",
                     f"+{n_rew['practice_balls']:,} {BALL_EMOJI}" if n_rew["practice_balls"] > 0 else "",
@@ -115,19 +123,16 @@ class TotcScreenView(BaseCardRosterView):
                 progress_value = (
                     f"Milestones: {cleared_count}/{len(MILESTONES)}\n"
                     f"Next milestone: **{target_pts:,}** pts ({target_pts - weekly_points:,} left)\n"
-                    f"Next gain: {' | '.join(p for p in next_parts if p)}"
+                    f"Next gain: {'   '.join(p for p in next_parts if p)}\n"
+                    f"{DRINK_EMOJI} +{drink_amt} {drink_label} at {last_milestone['points']:,} pts"
                 )
 
             reward_lines = [
                 f"{COIN_EMOJI} **{earned['scout_coins']:,}** {COIN_PLURAL}",
                 f"{BALL_EMOJI} **{earned['practice_balls']:,}** {BALL_PLURAL}",
+                f"{VOUCHER_EMOJI} **{earned['drink_vouchers']:,}** {VOUCHER_PLURAL}",
+                f"{DRINK_EMOJI} **{earned['sports_drinks']:,}** {DRINK_SINGULAR if earned['sports_drinks'] == 1 else DRINK_PLURAL}",
             ]
-            if earned["drink_vouchers"] > 0:
-                label = VOUCHER_SINGULAR if earned["drink_vouchers"] == 1 else VOUCHER_PLURAL
-                reward_lines.append(f"{VOUCHER_EMOJI} **{earned['drink_vouchers']}** {label}")
-            if earned["sports_drinks"] > 0:
-                label = DRINK_SINGULAR if earned["sports_drinks"] == 1 else DRINK_PLURAL
-                reward_lines.append(f"{DRINK_EMOJI} **{earned['sports_drinks']}** {label}")
 
             embed.add_field(name="Progress", value=progress_value, inline=True)
             embed.add_field(name="Rewards Earned", value="\n".join(reward_lines), inline=True)
@@ -142,9 +147,6 @@ class TotcScreenView(BaseCardRosterView):
                 inline=False,
             )
 
-            if self._opponent_attachment:
-                embed.set_image(url=f"attachment://{self._opponent_attachment.filename}")
-
         # State 2: Post-Match Results
         elif self.state == "match_results":
             res = self.latest_match_result
@@ -153,10 +155,9 @@ class TotcScreenView(BaseCardRosterView):
             lineup_data = self.lineups.get(self.selected_lineup_index, {})
             user_team_name = lineup_data.get("lineup_name") or DEFAULT_LINEUP_NAME.format(self.selected_lineup_index)
 
-            record_note = getattr(self, "_match_record_note", "")
             score_section = (
                 f"🆚 **{user_team_name}** vs **{self.current_opponent['name']}**\n"
-                f"👑 **Match Points:** {match_points:,}{record_note}"
+                f"👑 **Match Points:** {match_points:,}{self._match_record_note}"
             )
 
             embed = discord.Embed(
@@ -164,40 +165,17 @@ class TotcScreenView(BaseCardRosterView):
                 description=score_section,
             )
 
-            max_len = 1024
-            notice = "\n*(...later rallies skipped)*"
-            lines: list[str] = []
-            current_len = 0
-
-            for entry in res["match_log"]:
-                short_entry = shorten_log_names(entry)
-
-                if current_len + len(short_entry) + len(notice) > max_len:
-                    lines.append(notice)
-                    break
-
-                lines.append(short_entry)
-                current_len += len(short_entry)
-
-            embed.add_field(name="📜 Match Log", value="\n".join(lines), inline=False)
+            embed.add_field(name="📜 Match Log", value=format_match_log_field_value(res["match_log"]), inline=False,)
 
         # State 3: Lineup Selection & Card Preview
         elif self.state == "lineup_select":
-            if not target_card:
-                return None
-
             team_data = self.lineups.get(self.selected_lineup_index, {})
-            boosted_stats_map = self._render_boosted_stats
-
-            target_slot = next((slot for slot, cid in team_data.items() if cid == target_card["id"]), None)
-            card_stats = boosted_stats_map.get(target_slot, target_card["scaled_stats"])
-            valid_card_ids = {c["id"] for c in self.user_cards}
-            active_lineup_card_ids = {cid for slot in STARTING_SLOTS if (cid := team_data.get(slot)) in valid_card_ids}
-
-            embed = create_card_embed(target_card, extra_stats=card_stats, show_quote=False)
-            add_card_metadata_fields(embed, target_card, active_lineup_card_ids=active_lineup_card_ids)
-
-            return embed
+            return build_lineup_card_preview_embed(
+                target_card,
+                team_data,
+                self.user_cards,
+                boosted_stats_map=self._render_boosted_stats,
+            )
 
         embed.color = discord.Color(int(self.current_opponent["embed_color"], 16))
         return embed
@@ -259,11 +237,16 @@ class TotcScreenView(BaseCardRosterView):
             self.add_item(btn_play_again)
             self.add_item(btn_back_menu)
 
-    async def update_screen(self, interaction: discord.Interaction):
-        current_opponent, next_rotation_ts = await get_totc_rotation_info()
-        self.next_rotation_ts = next_rotation_ts
-        if current_opponent["id"] != self.current_opponent.get("id"):
-            self._set_opponent(current_opponent)
+    async def update_screen(self, interaction: discord.Interaction, refresh_rotation: bool = False):
+        if refresh_rotation:
+            now_ts = int(interaction.created_at.timestamp())
+            rotation_expired = now_ts >= self.next_rotation_ts
+
+            if rotation_expired:
+                current_opponent, next_rotation_ts = await get_totc_rotation_info()
+                self.next_rotation_ts = next_rotation_ts
+                if current_opponent["id"] != self.current_opponent.get("id"):
+                    self._set_opponent(current_opponent)
 
         self._setup_components()
         content, embed, attachments = self._get_screen_payload()
@@ -275,7 +258,7 @@ class TotcScreenView(BaseCardRosterView):
         self.totc_stats = await get_user_totc_stats(self.user_id)
         self.state = "opponent_select"
         self.selected_card_id = None
-        await self.update_screen(interaction)
+        await self.update_screen(interaction, refresh_rotation=True)
 
     async def _handle_challenge(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
@@ -290,7 +273,7 @@ class TotcScreenView(BaseCardRosterView):
         await record_totc_match(self.user_id, weekly_best_points)
         await apply_totc_milestone_rewards(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
-        await self.update_screen(interaction)
+        await self.update_screen(interaction, refresh_rotation=True)
 
     async def _handle_play_match(self, interaction: discord.Interaction):
         team_data = self.lineups.get(self.selected_lineup_index, {})
@@ -302,7 +285,7 @@ class TotcScreenView(BaseCardRosterView):
             return
 
         await lock_view_ui(self, interaction)
-        _, opp_cards_list, opp_slot_to_id = self._unpacked_opponent
+        opp_cards_list, opp_slot_to_id = self._unpacked_opponent
 
         user_stats, opponent_stats = prepare_match_matchup(
             user_lineup_data=team_data,
@@ -336,17 +319,14 @@ class TotcScreenView(BaseCardRosterView):
         await reset_totc_periods(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
         self.state = "opponent_select"
-        await self.update_screen(interaction)
+        await self.update_screen(interaction, refresh_rotation=True)
 
     def _set_opponent(self, opponent_data: dict | None):
         self.current_opponent = opponent_data or {}
         built_team = build_preset_team(self.current_opponent)
-        lineup, cards_list, slot_to_id = unpack_opponent_team(built_team)
-        self._unpacked_opponent = (lineup, cards_list, slot_to_id)
+        _, cards_list, slot_to_id = unpack_opponent_team(built_team)
+        self._unpacked_opponent = (cards_list, slot_to_id)
         self._opponent_team_context = calculate_team_context(slot_to_id, cards_list)
-
-        img_file = self.current_opponent.get("image_file")
-        self._opponent_attachment = get_banner_file(Path(img_file).stem, category="totc") if img_file else None
 
     def _get_screen_payload(self) -> tuple[str | None, discord.Embed | None, list[discord.File]]:
         if self.state == "lineup_select":
@@ -368,6 +348,7 @@ class TotcScreenView(BaseCardRosterView):
             if embed and attachment:
                 embed.set_image(url=f"attachment://{attachment.filename}")
             attachments = [attachment] if attachment else []
+
         elif self.state == "match_results":
             attachments = []
         else:
