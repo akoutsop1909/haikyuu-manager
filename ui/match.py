@@ -142,8 +142,8 @@ class MatchScreenView(BaseCardRosterView):
             embed.add_field(name="🎽 Opponent Lineup", value="\n".join(player_lines), inline=False)
 
             rew_cfg = DIFFICULTY_REWARDS[self.selected_difficulty]["rewards"]
-            win_line = self._format_reward_line(rew_cfg["win"], prefix="• **Win:** ")
-            loss_line = self._format_reward_line(rew_cfg["loss"], prefix="• **Loss:** ")
+            win_line = self._format_reward_line(rew_cfg["win"], prefix="• **Win:**")
+            loss_line = self._format_reward_line(rew_cfg["loss"], prefix="• **Loss:**")
             redeem_line = f"• Redeem **1** {VOUCHER_EMOJI} {VOUCHER_SINGULAR}: {SCRAP_EMOJI} **{SCRAP_COST}**"
 
             embed.add_field(name="🎁 Match Rewards", value=f"{win_line}\n{loss_line}\n{redeem_line}", inline=False)
@@ -169,7 +169,7 @@ class MatchScreenView(BaseCardRosterView):
             opp_team_name = f"{self.selected_difficulty} Opponent"
 
             rew = DIFFICULTY_REWARDS[self.selected_difficulty]["rewards"][outcome_key]
-            rewards_line = self._format_reward_line(rew, prefix="🎁 **Rewards:** ", sep="  ")
+            rewards_line = self._format_reward_line(rew, prefix="🎁 **Rewards:**")
 
             score_section = (
                 f"🆚 **{user_team_name}** `{res['user_score']}` - `{res['opponent_score']}` **{opp_team_name}**\n"
@@ -382,13 +382,13 @@ class MatchScreenView(BaseCardRosterView):
         await self.update_screen(interaction, opponent=new_opponent)
 
     @staticmethod
-    def _format_reward_line(rew: dict, prefix: str = "", sep: str = "\u00a0\u00a0\u00a0") -> str:
+    def _format_reward_line(rew: dict, prefix: str) -> str:
         parts = [
             f"+{rew['scout_coins']:,} {COIN_EMOJI}",
             f"+{rew['practice_balls']:,} {BALL_EMOJI}",
             f"+{rew['voucher_scraps']:,} {SCRAP_EMOJI}",
         ]
-        return f"{prefix}{sep.join(parts)}"
+        return f"{prefix} {"   ".join(parts)}"
 
     def _set_opponent(self, opponent_data: dict | None):
         self.current_opponent = opponent_data or {}

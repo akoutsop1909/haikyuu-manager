@@ -172,7 +172,7 @@ class TripScreenView(BaseCardRosterView):
                 progress_value = (
                     f"Milestones: {rewards.current_milestones}/{rewards.max_milestones}\n"
                     f"Next milestone: <t:{rewards.next_milestone_ts}:R>\n"
-                    f"Next gain: +{rewards.coins_per_milestone:,} {COIN_EMOJI} | +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
+                    f"Next gain: +{rewards.coins_per_milestone:,} {COIN_EMOJI}   +{rewards.balls_per_milestone:,} {BALL_EMOJI}\n"
                     f"{VOUCHER_EMOJI} +{MAX_DURATION_BONUS_VOUCHERS} {voucher_label}: <t:{rewards.max_duration_ts}:R>"
                 )
                 rewards_value = (
