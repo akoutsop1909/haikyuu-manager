@@ -222,22 +222,24 @@ def format_lineup_court_display(lineup_data: dict, user_cards: list[dict], lineu
         active_synergy_line = f"*🏫 Synergy (None)*\n*Needs at least {MIN_SYNERGY_PLAYERS} starter players of the same school*"
 
     # 3. Helper for court positions
-    def get_slot_short(key: str) -> str:
+    def get_slot_short(key: str, width: int = 11) -> str:
         card_id = lineup_data.get(key)
-        if card_id and card_id in CARDS_BY_ID:
-            return get_short_name(CARDS_BY_ID[card_id]["name"])
-        return "*Empty*"
+        if not card_id or card_id not in CARDS_BY_ID:
+            return "*Empty*"
+        short = get_short_name(CARDS_BY_ID[card_id]["name"])
+        if len(short) > width:
+            short = short[: width - 1] + "…"
+        return short
 
-    s = get_slot_short("setter")
-    op = get_slot_short("opposite")
-    mb1 = get_slot_short("middle_blocker_1")
-    mb2 = get_slot_short("middle_blocker_2")
-    ws1 = get_slot_short("wing_spiker_1")
-    ws2 = get_slot_short("wing_spiker_2")
-    l = get_slot_short("libero")
-    ps = get_slot_short("pinch_server")
+    s = get_slot_short("setter", 10)
+    op = get_slot_short("opposite", 10)
+    mb1 = get_slot_short("middle_blocker_1", 10)
+    mb2 = get_slot_short("middle_blocker_2", 10)
+    ws1 = get_slot_short("wing_spiker_1", 10)
+    ws2 = get_slot_short("wing_spiker_2", 10)
+    l = get_slot_short("libero", 12)
+    ps = get_slot_short("pinch_server", 14)
 
-    # 4. Assemble final content string
     content = (
         f"### 🎽 {lineup_name}\n"
         f"*{summary_str}*\n"
@@ -246,10 +248,10 @@ def format_lineup_court_display(lineup_data: dict, user_cards: list[dict], lineu
         f"```text\n"
         f"{'[L]':<13} {'[Pinch Server]'}\n"
         f"{l:<13} {ps}\n\n"
-        f"{'[S]':<13} {'[MB2]':<13} {'[WS2]'}\n"
-        f"{s:<13} {mb2:<13} {ws2}\n\n"
-        f"{'[WS1]':<13} {'[MB1]':<13} {'[OP]'}\n"
-        f"{ws1:<13} {mb1:<13} {op}\n"
+        f"{'[S]':<11} {'[MB2]':<11} {'[WS2]'}\n"
+        f"{s:<11} {mb2:<11} {ws2}\n\n"
+        f"{'[WS1]':<11} {'[MB1]':<11} {'[OP]'}\n"
+        f"{ws1:<11} {mb1:<11} {op}\n"
         f"```"
     )
 
@@ -285,11 +287,11 @@ def create_card_embed(
     extra_info = ""
     if show_level_info:
         resonance_str = format_resonance_stars(resonance)
-        extra_info = f"\nLevel:    {level:<5}  Resonance: {resonance_str}"
+        extra_info = f"\nLvl: {level:<3} Resonance: {resonance_str}"
 
     info_text = (
         "```text\n"
-        f"Position: {pos:<5}  School: {school}"
+        f"Pos: {pos:<3} School: {school}"
         f"{extra_info}\n"
         "```"
     )

@@ -162,7 +162,10 @@ class TripScreenView(BaseCardRosterView):
 
             voucher_label = VOUCHER_SINGULAR if MAX_DURATION_BONUS_VOUCHERS == 1 else VOUCHER_PLURAL
             if rewards.max_duration_ts is None:
-                progress_value = "All milestones complete! Rewards are ready to claim."
+                progress_value = (
+                    f"Milestones: {rewards.current_milestones}/{rewards.max_milestones}\n"
+                    "All milestones complete! Rewards are ready to claim."
+                )
                 rewards_value = (
                     f"{COIN_EMOJI} **{rewards.scout_coins:,}** {COIN_PLURAL}\n"
                     f"{BALL_EMOJI} **{rewards.practice_balls:,}** {BALL_PLURAL}\n"

@@ -93,7 +93,7 @@ class TotcScreenView(BaseCardRosterView):
                 ),
             )
 
-            weekly_points = self.totc_stats.get("totc_weekly_points", 0)
+            weekly_points = self.totc_stats["totc_weekly_points"]
             cleared_count = 0
             next_milestone = None
             earned = {"scout_coins": 0, "practice_balls": 0, "drink_vouchers": 0, "sports_drinks": 0}
@@ -106,8 +106,11 @@ class TotcScreenView(BaseCardRosterView):
                 elif next_milestone is None:
                     next_milestone = milestone
 
-            if next_milestone is None:
-                progress_value = "All milestones complete! Great work this week."
+            if cleared_count == len(MILESTONES):
+                progress_value = (
+                    f"Milestones: {cleared_count}/{len(MILESTONES)}\n"
+                    f"All milestones complete! Great work this week."
+                )
             else:
                 target_pts = next_milestone["points"]
                 n_rew = next_milestone["rewards"]
@@ -127,11 +130,12 @@ class TotcScreenView(BaseCardRosterView):
                     f"{DRINK_EMOJI} +{drink_amt} {drink_label} at {last_milestone['points']:,} pts"
                 )
 
+            drink_label = DRINK_SINGULAR if earned['sports_drinks'] == 1 else DRINK_PLURAL
             reward_lines = [
                 f"{COIN_EMOJI} **{earned['scout_coins']:,}** {COIN_PLURAL}",
                 f"{BALL_EMOJI} **{earned['practice_balls']:,}** {BALL_PLURAL}",
                 f"{VOUCHER_EMOJI} **{earned['drink_vouchers']:,}** {VOUCHER_PLURAL}",
-                f"{DRINK_EMOJI} **{earned['sports_drinks']:,}** {DRINK_SINGULAR if earned['sports_drinks'] == 1 else DRINK_PLURAL}",
+                f"{DRINK_EMOJI} **{earned['sports_drinks']:,}** {drink_label}",
             ]
 
             embed.add_field(name="Progress", value=progress_value, inline=True)
@@ -140,8 +144,8 @@ class TotcScreenView(BaseCardRosterView):
             embed.add_field(
                 name="👑 This week's Performance",
                 value=(
-                    f"**Weekly Points:** {self.totc_stats.get('totc_weekly_points', 0):,}\n"
-                    f"**Weekly Best:** {self.totc_stats.get('totc_weekly_best_points', 0):,}\n"
+                    f"**Weekly Points:** {self.totc_stats['totc_weekly_points']:,}\n"
+                    f"**Weekly Best:** {self.totc_stats['totc_weekly_best_points']:,}\n"
                     f"*Play daily to push your points higher.*"
                 ),
                 inline=False,
@@ -184,10 +188,11 @@ class TotcScreenView(BaseCardRosterView):
         self.clear_items()
 
         if self.state == "opponent_select":
-            weekly_points = self.totc_stats.get("totc_weekly_points", 0)
-            best_daily_points = self.totc_stats.get("totc_best_daily_points", 0)
-            weekly_best_points = self.totc_stats.get("totc_weekly_best_points", 0)
+            weekly_points = self.totc_stats["totc_weekly_points"]
+            best_daily_points = self.totc_stats["totc_best_daily_points"]
+            weekly_best_points = self.totc_stats["totc_weekly_best_points"]
 
+            # Quick Clear is only available when today's best hasn't already matched/passed the weekly best
             can_quick_clear = weekly_points > 0 and best_daily_points < weekly_best_points
 
             # Row 0: Challenge & Quick Clear buttons
@@ -269,8 +274,7 @@ class TotcScreenView(BaseCardRosterView):
         await lock_view_ui(self, interaction)
         await reset_totc_periods(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
-        weekly_best_points = self.totc_stats.get("totc_weekly_best_points", 0)
-        await record_totc_match(self.user_id, weekly_best_points)
+        await record_totc_match(self.user_id, self.totc_stats["totc_weekly_best_points"])
         await apply_totc_milestone_rewards(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
         await self.update_screen(interaction, refresh_rotation=True)
@@ -296,8 +300,8 @@ class TotcScreenView(BaseCardRosterView):
 
         self.latest_match_result = run_match_simulation(user_stats, opponent_stats, totc=True, max_rallies=MAX_RALLIES)
 
-        prev_daily_best = self.totc_stats.get("totc_best_daily_points", 0)
-        prev_weekly_best = self.totc_stats.get("totc_weekly_best_points", 0)
+        prev_daily_best = self.totc_stats["totc_best_daily_points"]
+        prev_weekly_best = self.totc_stats["totc_weekly_best_points"]
 
         points = int(sum(self.latest_match_result["user_metrics"].values()))
         await record_totc_match(self.user_id, points)
