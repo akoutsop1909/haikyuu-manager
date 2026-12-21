@@ -1,0 +1,17 @@
+[
+  {
+    "id": "tokyo_expedition_01",
+    "floor": 1,
+    "name": "Karasuno",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  }
+]

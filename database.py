@@ -17,7 +17,8 @@ from engine.opponent_generator import generate_opponent_team
 from engine.data_loader import (
     CARDS_BY_ID, CARDS_BY_RARITY, BIRTHDAYS_BY_DATE, TOTC_OPPONENTS,
     STARTER_PACK, DAILY_REWARD, BIRTHDAY_REWARD, SCOUT_CONFIG, TRAINING_CONFIG,
-    TEAM_CONFIG, MATCH_CONFIG, TOTC_CONFIG, TOKYO_TRIP_CONFIG, ADMIN_PACK, ALL_SLOTS
+    TEAM_CONFIG, MATCH_CONFIG, TOTC_CONFIG, TOKYO_TRIP_CONFIG, ADMIN_PACK, ALL_SLOTS,
+    STORY_FLOOR_COLUMNS, STORY_ARCS_BY_KEY
 )
 
 # Connection pool setup
@@ -90,12 +91,12 @@ async def init_db_pool():
                 totc_last_daily_date DATE,
                 totc_last_week_number BIGINT,
                 totc_last_rewarded_points INT DEFAULT 0,
-
-                interhigh_floor INT DEFAULT 1,
-                karasuno_nekoma_floor INT DEFAULT 1,
-                aoba_shiratorizawa_floor INT DEFAULT 1,
-                date_fuku_inari_floor INT DEFAULT 1,
-                johze_hebi_waku_floor INT DEFAULT 1
+                
+                story_summer_interhigh_floor INT DEFAULT 1,
+                story_tokyo_expedition_floor INT DEFAULT 1,
+                story_spring_prelims_floor INT DEFAULT 1,
+                story_all_japan_youth_camp_floor INT DEFAULT 1,
+                story_tokyo_nationals_floor INT DEFAULT 1
             );
         """)
 
@@ -716,7 +717,50 @@ async def add_to_lineup(user_id: int, lineup_number: int, slot_name: str, card_i
         )
 
 # ==============================================================================
-# 6. MATCH
+# 6. STORY
+# ==============================================================================
+async def get_story_floors(user_id: int) -> dict[str, int]:
+    """Fetches the current story floor for each arc as {arc_key: floor}."""
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT
+                story_summer_interhigh_floor,
+                story_tokyo_expedition_floor,
+                story_spring_prelims_floor,
+                story_all_japan_youth_camp_floor,
+                story_tokyo_nationals_floor
+            FROM users
+            WHERE user_id = $1
+            """,
+            user_id,
+        )
+
+    return {
+        arc_key: row[col_name]
+        for arc_key, col_name in STORY_FLOOR_COLUMNS.items()
+    }
+
+async def advance_story_floor(user_id: int, arc_key: str) -> int:
+    col_name = STORY_FLOOR_COLUMNS[arc_key]
+    max_floor = len(STORY_ARCS_BY_KEY[arc_key]) + 1
+
+    async with pool.acquire() as conn:
+        new_floor = await conn.fetchval(
+            f"""
+            UPDATE users
+            SET {col_name} = LEAST({col_name} + 1, $2)
+            WHERE user_id = $1
+            RETURNING {col_name}
+            """,
+            user_id,
+            max_floor,
+        )
+
+    return int(new_floor)
+
+# ==============================================================================
+# 7. MATCH
 # ==============================================================================
 async def consume_match_refresh(user_id: int):
     """Deducts 1 match refresh if available."""
@@ -797,7 +841,7 @@ async def apply_match_rewards(user_id: int, difficulty: str, won: bool):
         )
 
 # ==============================================================================
-# 7. TOP OF THE COURT
+# 8. TOP OF THE COURT
 # ==============================================================================
 async def get_totc_rotation_info() -> tuple[dict, int]:
     async with pool.acquire() as conn:
@@ -1028,7 +1072,7 @@ async def apply_totc_milestone_rewards(user_id: int):
                 )
 
 # ==============================================================================
-# 8. TOKYO TRIP
+# 9. TOKYO TRIP
 # ==============================================================================
 async def get_trip_squads(user_id: int) -> dict[int, dict]:
     """Fetches all saved Tokyo trip squads for a user."""
@@ -1194,7 +1238,7 @@ async def claim_tokyo_trip(user_id: int):
             )
 
 # ==============================================================================
-# 9. ADMIN & UTILITY OPERATIONS
+# 10. ADMIN & UTILITY OPERATIONS
 # ==============================================================================
 async def boost_admin_account(user_id: int) -> bool:
     """

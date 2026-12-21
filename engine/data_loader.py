@@ -14,6 +14,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 (DATA_DIR / "cards").mkdir(parents=True, exist_ok=True)
 (DATA_DIR / "mechanics").mkdir(parents=True, exist_ok=True)
 (DATA_DIR / "mechanics" / "bonds").mkdir(parents=True, exist_ok=True)
+(DATA_DIR / "story").mkdir(parents=True, exist_ok=True)
 
 # Check for required files
 if not CONFIG_PATH.exists():
@@ -71,12 +72,37 @@ TOTC_OPPONENTS_BY_ID = {}
 _load_json_items(DATA_DIR / "totc.json", TOTC_OPPONENTS_BY_ID, "totc")
 TOTC_OPPONENTS = sorted(TOTC_OPPONENTS_BY_ID.values(), key=lambda opp: opp["week_index"])
 
+# 6. Load Story Mode Arcs & Stages
+STORY_FLOOR_COLUMNS: dict[str, str] = {
+    "summer_interhigh": "story_summer_interhigh_floor",
+    "tokyo_expedition": "story_tokyo_expedition_floor",
+    "spring_prelims": "story_spring_prelims_floor",
+    "all_japan_youth_camp": "story_all_japan_youth_camp_floor",
+    "tokyo_nationals": "story_tokyo_nationals_floor",
+}
+STORY_ARC_ORDER = list(STORY_FLOOR_COLUMNS.keys())
+
+STORY_ARCS_BY_KEY: dict[str, list[dict]] = {}
+
+for arc_key in STORY_ARC_ORDER:
+    arc_file = DATA_DIR / "story" / f"{arc_key}.json"
+    if not arc_file.exists():
+        logger.critical(f"Missing story arc file at: {arc_file}")
+        raise SystemExit(1)
+
+    with open(arc_file, "r", encoding="utf-8") as f:
+        stages = json.load(f)
+
+    stages_sorted = sorted(stages, key=lambda stage: stage["floor"])
+    STORY_ARCS_BY_KEY[arc_key] = stages_sorted
+
 STARTER_PACK = CONFIG["STARTER_PACK"]
 DAILY_REWARD = CONFIG["DAILY_REWARD"]
 BIRTHDAY_REWARD = CONFIG["BIRTHDAY_REWARD"]
 SCOUT_CONFIG = CONFIG["SCOUT"]
 TRAINING_CONFIG = CONFIG["TRAINING"]
 TEAM_CONFIG = CONFIG["TEAM"]
+STORY_CONFIG = CONFIG["STORY"]
 MATCH_CONFIG = CONFIG["MATCH"]
 TOTC_CONFIG = CONFIG["TOTC"]
 TOKYO_TRIP_CONFIG = CONFIG["TOKYO_TRIP"]

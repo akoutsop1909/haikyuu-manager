@@ -17,10 +17,10 @@ A multipurpose Discord bot featuring automated Japanese-to-English Twitter/X tra
 * 🚌 **Trip**: Tokyo training camp idle rewards
 
 **In Active Development:**
+* 📖 **Story**: Story mode system
 * 📄 **JSON Data**: Card stats and boosts, and opponent files
 
 **Planned (Not Started):**
-* 📖 **Story**: Story mode system
 * 🎴 **Collection**: Card browser
 * ❓ **Help**: In-bot guides
 

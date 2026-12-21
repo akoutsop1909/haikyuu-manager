@@ -86,6 +86,7 @@
     "default_lineup_name_format": "Lineup {}",
     "min_synergy_players": 4
   },
+  "STORY": {},
   "MATCH": {
     "pass_cost": 1,
     "voucher_redeem_cost": 10,
