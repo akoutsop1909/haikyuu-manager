@@ -95,7 +95,7 @@ async def init_db_pool():
                 story_summer_interhigh_floor INT DEFAULT 1,
                 story_tokyo_expedition_floor INT DEFAULT 1,
                 story_spring_prelims_floor INT DEFAULT 1,
-                story_all_japan_youth_camp_floor INT DEFAULT 1,
+                story_miyagi_training_camp_floor INT DEFAULT 1,
                 story_tokyo_nationals_floor INT DEFAULT 1
             );
         """)
