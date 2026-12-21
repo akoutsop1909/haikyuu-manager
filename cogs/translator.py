@@ -198,11 +198,16 @@ def enhance_tweet_formatting(text: str) -> str:
         image_text = ""
 
     # Normalize calendar emoji variants to 📅, put a blank line before the label and a single newline right after the colon.
-    tweet_body = re.sub(r"(?:📅\ufe0f?|🗓️\ufe0f?)[ \t]*(?:(?:Gacha|Rerun|Event)[ \t]+)?(Event Period\s*:)",
+    tweet_body = re.sub(
+        r"(?:📅\ufe0f?|🗓️\ufe0f?)[ \t]*(?:(?:Gacha|Rerun|Event)[ \t]+)?((?:Event Period|Expiration Date)\s*:)",
         r"📅 \1", tweet_body, flags=re.IGNORECASE)
-    schedule_labels = r"(?:📅[ \t]*(?:(?:Gacha|Rerun|Event)[ \t]+)?Event Period\s*:|🏐\ufe0f?[ \t]*Scheduled Date & Time\s*:)"
-    tweet_body = re.sub(rf"(?<!\A)\n*(?={schedule_labels})", "\n\n", tweet_body)
-    tweet_body = re.sub(rf"({schedule_labels})\s*", r"\1\n", tweet_body)
+    schedule_labels = (
+        r"(?:📅[ \t]*(?:(?:Gacha|Rerun|Event)[ \t]+)?Event Period\s*:"
+        r"|🏐\ufe0f?[ \t]*Scheduled Date & Time\s*:"
+        r"|📅[ \t]*Expiration Date\s*:)"
+    )
+    tweet_body = re.sub(rf"(?<!\A)\n*(?={schedule_labels})", "\n\n", tweet_body, flags=re.IGNORECASE)
+    tweet_body = re.sub(rf"({schedule_labels})\s*", r"\1\n", tweet_body, flags=re.IGNORECASE)
 
     # Convert the last arrow into 🔥 ONLY within the tweet body
     last_arrow_idx = tweet_body.rfind("➡️")
