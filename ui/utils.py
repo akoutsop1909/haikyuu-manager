@@ -287,7 +287,7 @@ def create_card_embed(
     extra_info = ""
     if show_level_info:
         resonance_str = format_resonance_stars(resonance)
-        extra_info = f"\nLvl: {level:<3} Resonance: {resonance_str}"
+        extra_info = f"\nLv.: {level:<3} Resonance: {resonance_str}"
 
     info_text = (
         "```text\n"

@@ -728,7 +728,7 @@ async def get_story_floors(user_id: int) -> dict[str, int]:
                 story_summer_interhigh_floor,
                 story_tokyo_expedition_floor,
                 story_spring_prelims_floor,
-                story_all_japan_youth_camp_floor,
+                story_miyagi_training_camp_floor,
                 story_tokyo_nationals_floor
             FROM users
             WHERE user_id = $1

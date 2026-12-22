@@ -77,7 +77,7 @@ STORY_FLOOR_COLUMNS: dict[str, str] = {
     "summer_interhigh": "story_summer_interhigh_floor",
     "tokyo_expedition": "story_tokyo_expedition_floor",
     "spring_prelims": "story_spring_prelims_floor",
-    "all_japan_youth_camp": "story_all_japan_youth_camp_floor",
+    "miyagi_training_camp": "story_miyagi_training_camp_floor",
     "tokyo_nationals": "story_tokyo_nationals_floor",
 }
 STORY_ARC_ORDER = list(STORY_FLOOR_COLUMNS.keys())

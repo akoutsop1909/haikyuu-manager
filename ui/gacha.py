@@ -131,7 +131,8 @@ class UserHomeView(discord.ui.View):
     # --- ROW 1: Active Game Modes ---
     @discord.ui.button(label="Story", style=discord.ButtonStyle.success, emoji="📖", row=1)
     async def story_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_message("Story view coming soon!", ephemeral=True)
+        from ui.story import StoryScreenView
+        await self._navigate_to_screen(interaction, StoryScreenView.create)
 
     @discord.ui.button(label="Match", style=discord.ButtonStyle.success, emoji="⚔️", row=1)
     async def match_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
