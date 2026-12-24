@@ -86,7 +86,21 @@
     "default_lineup_name_format": "Lineup {}",
     "min_synergy_players": 4
   },
-  "STORY": {},
+  "STORY": {
+    "checkpoint_interval": 10,
+    "checkpoint_bonus": {
+      "scout_coins": 80,
+      "practice_balls": 800,
+      "drink_vouchers": 5
+    },
+    "base_rewards": {
+      "1-10": { "scout_coins": 20, "practice_balls": 200, "drink_vouchers": 0 },
+      "11-20": { "scout_coins": 25, "practice_balls": 450, "drink_vouchers": 0 },
+      "21-30": { "scout_coins": 35, "practice_balls": 700, "drink_vouchers": 0 },
+      "31-40": { "scout_coins": 45, "practice_balls": 950, "drink_vouchers": 0 },
+      "41-50": { "scout_coins": 55, "practice_balls": 1100, "drink_vouchers": 0 }
+    }
+  },
   "MATCH": {
     "pass_cost": 1,
     "voucher_redeem_cost": 10,

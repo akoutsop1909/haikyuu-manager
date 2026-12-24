@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field
-from engine.data_loader import TRAINING_CONFIG, TOKYO_TRIP_CONFIG
+from engine.data_loader import STORY_CONFIG, TRAINING_CONFIG, TOKYO_TRIP_CONFIG
 
 class TokyoTripRewards(BaseModel):
     scout_coins: int = Field(default=0, ge=0)
@@ -39,6 +39,32 @@ def get_level_cost(current_level: int, levels_to_add: int = 1, rarity: str = "S3
         lvl = current_level + i
         total_cost += get_single_level_cost(lvl, rarity)
     return total_cost
+
+def calculate_story_stage_rewards(stage: int) -> dict[str, int]:
+    """Computes coins, balls, and vouchers for a cleared story stage."""
+    base_rewards = STORY_CONFIG["base_rewards"]
+    matched_reward = None
+
+    for range_key, reward_cfg in base_rewards.items():
+        start_str, end_str = range_key.split("-", 1)
+        if int(start_str) <= stage <= int(end_str):
+            matched_reward = reward_cfg
+            break
+
+    totals = {
+        "scout_coins": matched_reward["scout_coins"],
+        "practice_balls": matched_reward["practice_balls"],
+        "drink_vouchers": matched_reward["drink_vouchers"],
+    }
+
+    interval = STORY_CONFIG["checkpoint_interval"]
+    if interval > 0 and stage % interval == 0:
+        bonus = STORY_CONFIG["checkpoint_bonus"]
+        totals["scout_coins"] += bonus["scout_coins"]
+        totals["practice_balls"] += bonus["practice_balls"]
+        totals["drink_vouchers"] += bonus["drink_vouchers"]
+
+    return totals
 
 def calculate_tokyo_trip_rewards(trip_start: datetime, user_cards: list[dict]) -> TokyoTripRewards:
     milestone_interval = TOKYO_TRIP_CONFIG.get("milestone_interval_hours", 3)

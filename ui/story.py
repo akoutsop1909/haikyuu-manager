@@ -1,9 +1,10 @@
 import asyncio
 import discord
 
-from database import advance_story_floor, get_lineups, get_story_floors, get_user_cards
+from database import advance_story_stage, apply_story_rewards, get_lineups, get_story_stages, get_user_cards
 from engine.data_loader import ALL_SLOTS, ITEM_METADATA, POSITION_MAPPING, STARTING_SLOTS, STORY_ARCS_BY_KEY, \
-    STORY_ARC_ORDER, TEAM_CONFIG
+    STORY_ARC_ORDER, TEAM_CONFIG, stages
+from engine.game_logic import calculate_story_stage_rewards
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
 from engine.opponent_generator import build_preset_team, unpack_opponent_team
@@ -23,6 +24,7 @@ STORY_ARC_META = {
 DEFAULT_LINEUP_NAME = TEAM_CONFIG["default_lineup_name_format"]
 COIN_EMOJI = ITEM_METADATA["coin"]["emoji"]
 BALL_EMOJI = ITEM_METADATA["ball"]["emoji"]
+VOUCHER_EMOJI = ITEM_METADATA["voucher"]["emoji"]
 
 
 class StoryArcSelectMenu(discord.ui.Select):
@@ -51,16 +53,16 @@ class StoryArcSelectMenu(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         await lock_view_ui(self.view, interaction)
         self.view.selected_arc = self.values[0]
-        await self.view.update_screen(interaction, refresh_floors=True)
+        await self.view.update_screen(interaction, refresh_stages=True)
 
 class StoryScreenView(BaseCardRosterView):
     def __init__(self, user_id: int, user_cards: list[dict], lineups: dict[int, dict] | None = None,
-        selected_card_id: str | None = None, story_floors: dict[str, int] | None = None,
-        selected_arc: str | None = None):
+                 selected_card_id: str | None = None, story_stages: dict[str, int] | None = None,
+                 selected_arc: str | None = None):
         super().__init__(user_id, user_cards, selected_card_id)
         self.lineups = lineups or {}
         self.selected_lineup_index = 1
-        self.story_floors = story_floors or {}
+        self.story_stages = story_stages or {}
         self.selected_arc = selected_arc or STORY_ARC_ORDER[0]
         self._filtered_cards_cache: list[dict] | None = None
         self._render_boosted_stats: dict | None = None
@@ -75,10 +77,10 @@ class StoryScreenView(BaseCardRosterView):
 
     @classmethod
     async def create(cls, user_id: int, selected_card_id: str | None = None):
-        user_cards, lineups, story_floors = await asyncio.gather(
+        user_cards, lineups, story_stages = await asyncio.gather(
             get_user_cards(user_id),
             get_lineups(user_id),
-            get_story_floors(user_id),
+            get_story_stages(user_id),
         )
 
         view = cls(
@@ -86,7 +88,7 @@ class StoryScreenView(BaseCardRosterView):
             user_cards=user_cards,
             lineups=lineups,
             selected_card_id=selected_card_id,
-            story_floors=story_floors,
+            story_stages=story_stages,
             selected_arc=STORY_ARC_ORDER[0],
         )
         content, embed, attachments = view._get_screen_payload()
@@ -111,8 +113,8 @@ class StoryScreenView(BaseCardRosterView):
 
     def build_embed(self, target_card: dict | None) -> discord.Embed | None:
         arc_meta = STORY_ARC_META[self.selected_arc]
-        floor = self.story_floors.get(self.selected_arc, 1)
-        total_floors = len(STORY_ARCS_BY_KEY[self.selected_arc])
+        stage = self.story_stages.get(self.selected_arc, 1)
+        total_stages = len(STORY_ARCS_BY_KEY[self.selected_arc])
 
         # State 1: Opponent Selection
         if self.state == "opponent_select":
@@ -120,15 +122,15 @@ class StoryScreenView(BaseCardRosterView):
                 title=f"{arc_meta['emoji']} {arc_meta['label']}",
             )
             if self.current_stage is None:
-                embed.description = f"You have cleared all **{total_floors}** floors in this arc!"
+                embed.description = f"You have cleared all **{total_stages}** stages in this arc!"
             else:
                 lineup, _, _ = self._unpacked_opponent
                 ctx = self._opponent_team_context
-                stage_name = self.current_stage.get("name", f"Floor {floor}")
+                stage_name = self.current_stage.get("name", f"Stage {stage}")
                 synergy_val = f"{ctx['active_synergy_school']}" if ctx['active_synergy_school'] else "None"
 
                 embed.description = (
-                    f"• **Floor:** `{floor}/{total_floors}` — **{stage_name}**\n"
+                    f"• **Stage:** `{stage}/{total_stages}` — **{stage_name}**\n"
                     f"• **Power:** ⚡ **{ctx['team_power']:,}**\n"
                     f"• **Synergy:** 🏫 {synergy_val}\n"
                     f"• **Specialty:** 🎯 {ctx['active_specialty_name'] if ctx else 'None'}\n"
@@ -145,24 +147,47 @@ class StoryScreenView(BaseCardRosterView):
                         )
                 embed.add_field(name="🎽 Opponent Lineup", value="\n".join(player_lines) or "None", inline=False)
 
+                stage_rewards = calculate_story_stage_rewards(stage)
+                reward_parts = [
+                    f"+{stage_rewards['scout_coins']:,} {COIN_EMOJI}",
+                    f"+{stage_rewards['practice_balls']:,} {BALL_EMOJI}",
+                ]
+                if stage_rewards["drink_vouchers"]:
+                    reward_parts.append(f"+{stage_rewards['drink_vouchers']:,} {VOUCHER_EMOJI}")
+
+                checkpoint_note = "\n• **Checkpoint Bonus:** Included" if stage_rewards["drink_vouchers"] else ""
+                embed.add_field(
+                    name="🎁 Story Rewards",
+                    value=f"• **First Clear:** {' '.join(reward_parts)}{checkpoint_note}",
+                    inline=False,
+                )
+
         # State 2: Post-Match Results
         elif self.state == "match_results":
             res = self.latest_match_result
             won = res["won"]
             lineup_data = self.lineups.get(self.selected_lineup_index, {})
             user_name = lineup_data.get("lineup_name") or DEFAULT_LINEUP_NAME.format(self.selected_lineup_index)
-            opp_name = (res.get("stage") or {}).get("name", f"Floor {floor}")
+            opp_name = (res.get("stage") or {}).get("name", f"Stage {stage}")
 
             status_line = (
-                f"Floor cleared! Advanced to **Floor {res['advanced_to']}**."
+                f"Stage cleared! Advanced to **Stage {res['advanced_to']}**."
                 if won
-                else "Defeated — floor progress unchanged. Retry whenever you're ready."
+                else "Defeated — stage progress unchanged. Retry whenever you're ready."
             )
+            rewards_line = ""
+            if won and res.get("rewards"):
+                r = res["rewards"]
+                parts = [f"+{r['scout_coins']:,} {COIN_EMOJI}", f"+{r['practice_balls']:,} {BALL_EMOJI}"]
+                if r["drink_vouchers"]:
+                    parts.append(f"+{r['drink_vouchers']:,} {VOUCHER_EMOJI}")
+                rewards_line = f"\n🎁 **Rewards Earned:** {' '.join(parts)}"
+
             embed = discord.Embed(
                 title=f"📖 Story Results - {'VICTORY' if won else 'DEFEAT'}",
                 description=(
                     f"🆚 **{user_name}** `{res['user_score']}` - `{res['opponent_score']}` **{opp_name}**\n"
-                    f"{status_line}"
+                    f"{status_line}{rewards_line}"
                 ),
             )
             embed.add_field(name="📜 Match Log", value=format_match_log_field_value(res["match_log"]), inline=False)
@@ -231,9 +256,9 @@ class StoryScreenView(BaseCardRosterView):
             self.add_item(btn_play_again)
             self.add_item(btn_back_menu)
 
-    async def update_screen(self, interaction: discord.Interaction, refresh_floors: bool = False):
-        if refresh_floors:
-            self.story_floors = await get_story_floors(self.user_id)
+    async def update_screen(self, interaction: discord.Interaction, refresh_stages: bool = False):
+        if refresh_stages:
+            self.story_stages = await get_story_stages(self.user_id)
 
         self._set_opponent()
         self._setup_components()
@@ -273,19 +298,24 @@ class StoryScreenView(BaseCardRosterView):
         result = run_match_simulation(user_stats, opponent_stats)
         won = result["user_score"] > result["opponent_score"]
 
+        cleared_stage = self.story_stages.get(self.selected_arc, 1)
+        rewards = None
         advanced_to = None
         if won:
-            advanced_to = await advance_story_floor(self.user_id, self.selected_arc)
-            self.story_floors[self.selected_arc] = advanced_to
+            rewards = calculate_story_stage_rewards(cleared_stage)
+            await apply_story_rewards(self.user_id, rewards)
+            advanced_to = await advance_story_stage(self.user_id, self.selected_arc)
+            self.story_stages[self.selected_arc] = advanced_to
 
         self.latest_match_result = {
             **result,
             "won": won,
             "stage": self.current_stage,
+            "cleared_stage": cleared_stage,
+            "rewards": rewards,
             "advanced_to": advanced_to,
         }
 
-        # TODO: Apply story stage rewards in database.py if your JSON defines them.
         self.state = "match_results"
         self.selected_card_id = None
         await self.update_screen(interaction)
@@ -293,17 +323,17 @@ class StoryScreenView(BaseCardRosterView):
     async def _handle_play_again(self, interaction: discord.Interaction):
         await lock_view_ui(self, interaction)
         self.state = "opponent_select"
-        await self.update_screen(interaction, refresh_floors=True)
+        await self.update_screen(interaction, refresh_stages=True)
 
     def _set_opponent(self):
         stages = STORY_ARCS_BY_KEY[self.selected_arc]
-        floor = max(1, self.story_floors.get(self.selected_arc, 1))
+        stage = max(1, self.story_stages.get(self.selected_arc, 1))
 
-        if floor > len(stages):
+        if stage > len(stages):
             self.current_stage = None
             opponent_payload = {"lineup": {}, "cards_list": []}
         else:
-            self.current_stage = stages[floor - 1]
+            self.current_stage = stages[stage - 1]
             opponent_payload = build_preset_team(self.current_stage)
 
         self.current_opponent = opponent_payload

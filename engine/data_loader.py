@@ -73,14 +73,14 @@ _load_json_items(DATA_DIR / "totc.json", TOTC_OPPONENTS_BY_ID, "totc")
 TOTC_OPPONENTS = sorted(TOTC_OPPONENTS_BY_ID.values(), key=lambda opp: opp["week_index"])
 
 # 6. Load Story Mode Arcs & Stages
-STORY_FLOOR_COLUMNS: dict[str, str] = {
-    "summer_interhigh": "story_summer_interhigh_floor",
-    "tokyo_expedition": "story_tokyo_expedition_floor",
-    "spring_prelims": "story_spring_prelims_floor",
-    "miyagi_training_camp": "story_miyagi_training_camp_floor",
-    "tokyo_nationals": "story_tokyo_nationals_floor",
+STORY_STAGE_COLUMNS: dict[str, str] = {
+    "summer_interhigh": "story_summer_interhigh_stage",
+    "tokyo_expedition": "story_tokyo_expedition_stage",
+    "spring_prelims": "story_spring_prelims_stage",
+    "miyagi_training_camp": "story_miyagi_training_camp_stage",
+    "tokyo_nationals": "story_tokyo_nationals_stage",
 }
-STORY_ARC_ORDER = list(STORY_FLOOR_COLUMNS.keys())
+STORY_ARC_ORDER = list(STORY_STAGE_COLUMNS.keys())
 
 STORY_ARCS_BY_KEY: dict[str, list[dict]] = {}
 
@@ -93,7 +93,7 @@ for arc_key in STORY_ARC_ORDER:
     with open(arc_file, "r", encoding="utf-8") as f:
         stages = json.load(f)
 
-    stages_sorted = sorted(stages, key=lambda stage: stage["floor"])
+    stages_sorted = sorted(stages, key=lambda stage: stage["stage"])
     STORY_ARCS_BY_KEY[arc_key] = stages_sorted
 
 STARTER_PACK = CONFIG["STARTER_PACK"]

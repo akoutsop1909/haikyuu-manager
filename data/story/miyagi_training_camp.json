@@ -1,7 +1,7 @@
 [
   {
     "id": "miyagi_training_camp_01",
-    "floor": 1,
+    "stage": 1,
     "name": "Karasuno",
     "lineup": {
       "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},

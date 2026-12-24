@@ -18,7 +18,7 @@ from engine.data_loader import (
     CARDS_BY_ID, CARDS_BY_RARITY, BIRTHDAYS_BY_DATE, TOTC_OPPONENTS,
     STARTER_PACK, DAILY_REWARD, BIRTHDAY_REWARD, SCOUT_CONFIG, TRAINING_CONFIG,
     TEAM_CONFIG, MATCH_CONFIG, TOTC_CONFIG, TOKYO_TRIP_CONFIG, ADMIN_PACK, ALL_SLOTS,
-    STORY_FLOOR_COLUMNS, STORY_ARCS_BY_KEY
+    STORY_STAGE_COLUMNS, STORY_ARCS_BY_KEY
 )
 
 # Connection pool setup
@@ -92,11 +92,11 @@ async def init_db_pool():
                 totc_last_week_number BIGINT,
                 totc_last_rewarded_points INT DEFAULT 0,
                 
-                story_summer_interhigh_floor INT DEFAULT 1,
-                story_tokyo_expedition_floor INT DEFAULT 1,
-                story_spring_prelims_floor INT DEFAULT 1,
-                story_miyagi_training_camp_floor INT DEFAULT 1,
-                story_tokyo_nationals_floor INT DEFAULT 1
+                story_summer_interhigh_stage INT DEFAULT 1,
+                story_tokyo_expedition_stage INT DEFAULT 1,
+                story_spring_prelims_stage INT DEFAULT 1,
+                story_miyagi_training_camp_stage INT DEFAULT 1,
+                story_tokyo_nationals_stage INT DEFAULT 1
             );
         """)
 
@@ -719,17 +719,17 @@ async def add_to_lineup(user_id: int, lineup_number: int, slot_name: str, card_i
 # ==============================================================================
 # 6. STORY
 # ==============================================================================
-async def get_story_floors(user_id: int) -> dict[str, int]:
-    """Fetches the current story floor for each arc as {arc_key: floor}."""
+async def get_story_stages(user_id: int) -> dict[str, int]:
+    """Fetches the current story stage for each arc as {arc_key: stage}."""
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
             """
             SELECT
-                story_summer_interhigh_floor,
-                story_tokyo_expedition_floor,
-                story_spring_prelims_floor,
-                story_miyagi_training_camp_floor,
-                story_tokyo_nationals_floor
+                story_summer_interhigh_stage,
+                story_tokyo_expedition_stage,
+                story_spring_prelims_stage,
+                story_miyagi_training_camp_stage,
+                story_tokyo_nationals_stage
             FROM users
             WHERE user_id = $1
             """,
@@ -738,15 +738,15 @@ async def get_story_floors(user_id: int) -> dict[str, int]:
 
     return {
         arc_key: row[col_name]
-        for arc_key, col_name in STORY_FLOOR_COLUMNS.items()
+        for arc_key, col_name in STORY_STAGE_COLUMNS.items()
     }
 
-async def advance_story_floor(user_id: int, arc_key: str) -> int:
-    col_name = STORY_FLOOR_COLUMNS[arc_key]
-    max_floor = len(STORY_ARCS_BY_KEY[arc_key]) + 1
+async def advance_story_stage(user_id: int, arc_key: str) -> int:
+    col_name = STORY_STAGE_COLUMNS[arc_key]
+    max_stage = len(STORY_ARCS_BY_KEY[arc_key]) + 1
 
     async with pool.acquire() as conn:
-        new_floor = await conn.fetchval(
+        new_stage = await conn.fetchval(
             f"""
             UPDATE users
             SET {col_name} = LEAST({col_name} + 1, $2)
@@ -754,10 +754,28 @@ async def advance_story_floor(user_id: int, arc_key: str) -> int:
             RETURNING {col_name}
             """,
             user_id,
-            max_floor,
+            max_stage,
         )
 
-    return int(new_floor)
+    return int(new_stage)
+
+
+async def apply_story_rewards(user_id: int, rewards: dict[str, int]):
+    """Applies one-time story clear rewards for a user."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE users
+            SET scout_coins = scout_coins + $2,
+                practice_balls = practice_balls + $3,
+                drink_vouchers = drink_vouchers + $4
+            WHERE user_id = $1
+            """,
+            user_id,
+            rewards["scout_coins"],
+            rewards["practice_balls"],
+            rewards["drink_vouchers"],
+        )
 
 # ==============================================================================
 # 7. MATCH
@@ -880,7 +898,7 @@ async def get_user_totc_stats(user_id: int) -> dict:
         return dict(row)
 
 
-async def reset_totc_periods(user_id: int) -> None:
+async def reset_totc_periods(user_id: int):
     """Resets expired daily/weekly TOTC fields if a new day or week has started."""
     async with pool.acquire() as conn:
         async with conn.transaction():
@@ -951,7 +969,7 @@ async def reset_totc_periods(user_id: int) -> None:
                 )
 
 
-async def record_totc_match(user_id: int, points: int) -> None:
+async def record_totc_match(user_id: int, points: int):
     """Records match points without running period resets."""
     async with pool.acquire() as conn:
         async with conn.transaction():

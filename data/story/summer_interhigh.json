@@ -1,7 +1,7 @@
 [
   {
     "id": "summer_interhigh_01",
-    "floor": 1,
+    "stage": 1,
     "name": "Karasuno",
     "lineup": {
       "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
@@ -16,7 +16,7 @@
   },
   {
     "id": "summer_interhigh_02",
-    "floor": 2,
+    "stage": 2,
     "name": "Date Tech",
     "lineup": {
       "setter": {"card_id": "s_moniwa_r", "level": 4, "resonance": 0},
