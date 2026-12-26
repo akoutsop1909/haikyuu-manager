@@ -159,16 +159,13 @@ class MatchScreenView(BaseCardRosterView):
         # State 2: Post-Match Results
         elif self.state == "match_results":
             res = self.latest_match_result
-
             won = res["user_score"] > res["opponent_score"]
-            outcome_text = "VICTORY" if won else "DEFEAT"
-            outcome_key = "win" if won else "loss"
 
             lineup_data = self.lineups.get(self.selected_lineup_index, {})
             user_team_name = lineup_data.get("lineup_name") or DEFAULT_LINEUP_NAME.format(self.selected_lineup_index)
             opp_team_name = f"{self.selected_difficulty} Opponent"
 
-            rew = DIFFICULTY_REWARDS[self.selected_difficulty]["rewards"][outcome_key]
+            rew = DIFFICULTY_REWARDS[self.selected_difficulty]["rewards"]["win" if won else "loss"]
             rewards_line = self._format_reward_line(rew, prefix="🎁 **Rewards:**")
 
             score_section = (
@@ -177,7 +174,7 @@ class MatchScreenView(BaseCardRosterView):
             )
 
             embed = discord.Embed(
-                title=f"⚔️ Match Results - {outcome_text}",
+                title=f"⚔️ Match Results - {'VICTORY' if won else 'DEFEAT'}",
                 description=score_section,
             )
 

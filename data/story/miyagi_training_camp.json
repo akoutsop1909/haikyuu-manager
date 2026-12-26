@@ -3,6 +3,7 @@
     "id": "miyagi_training_camp_01",
     "stage": 1,
     "name": "Karasuno",
+    "emoji": "🧤",
     "lineup": {
       "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
       "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},

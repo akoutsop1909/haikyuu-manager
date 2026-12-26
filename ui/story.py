@@ -3,7 +3,7 @@ import discord
 
 from database import advance_story_stage, apply_story_rewards, get_lineups, get_story_stages, get_user_cards
 from engine.data_loader import ALL_SLOTS, ITEM_METADATA, POSITION_MAPPING, STARTING_SLOTS, STORY_ARCS_BY_KEY, \
-    STORY_ARC_ORDER, TEAM_CONFIG, stages
+    STORY_ARC_ORDER, TEAM_CONFIG
 from engine.game_logic import calculate_story_stage_rewards
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
@@ -116,25 +116,37 @@ class StoryScreenView(BaseCardRosterView):
         stage = self.story_stages.get(self.selected_arc, 1)
         total_stages = len(STORY_ARCS_BY_KEY[self.selected_arc])
 
+        checkpoint_stage = (
+            self.latest_match_result["cleared_stage"]
+            if self.state == "match_results" and self.latest_match_result
+            else stage
+        )
+        is_checkpoint = (
+            (self.state == "match_results" or self.current_stage is not None)
+            and checkpoint_stage % 10 == 0
+        )
+
         # State 1: Opponent Selection
         if self.state == "opponent_select":
+            is_cleared = self.current_stage is None
+            title_progress = "" if is_cleared else f" ({stage}/{total_stages})"
             embed = discord.Embed(
-                title=f"{arc_meta['emoji']} {arc_meta['label']}",
+                title=f"{arc_meta['emoji']} {arc_meta['label']}{title_progress}",
             )
-            if self.current_stage is None:
-                embed.description = f"You have cleared all **{total_stages}** stages in this arc!"
+            if is_cleared:
+                embed.description = f"All {total_stages} stages in this arc are cleared!"
             else:
                 lineup, _, _ = self._unpacked_opponent
                 ctx = self._opponent_team_context
-                stage_name = self.current_stage.get("name", f"Stage {stage}")
                 synergy_val = f"{ctx['active_synergy_school']}" if ctx['active_synergy_school'] else "None"
 
                 embed.description = (
-                    f"• **Stage:** `{stage}/{total_stages}` — **{stage_name}**\n"
-                    f"• **Power:** ⚡ **{ctx['team_power']:,}**\n"
+                    f"{'> 🔥 **Checkpoint Rival**\n\n' if is_checkpoint else ''}"
+                    f"• **Opponent:** {self.current_stage['emoji']} {self.current_stage['name']}\n"
+                    f"• **Power:** ⚡ {ctx['team_power']:,}\n"
                     f"• **Synergy:** 🏫 {synergy_val}\n"
-                    f"• **Specialty:** 🎯 {ctx['active_specialty_name'] if ctx else 'None'}\n"
-                    f"• **Bonds:** 🤝 {ctx['active_bonds_count'] if ctx else 0} Active"
+                    f"• **Specialty:** 🎯 {ctx['active_specialty_name']}\n"
+                    f"• **Bonds:** 🤝 {ctx['active_bonds_count']} Active"
                 )
 
                 player_lines = []
@@ -155,10 +167,9 @@ class StoryScreenView(BaseCardRosterView):
                 if stage_rewards["drink_vouchers"]:
                     reward_parts.append(f"+{stage_rewards['drink_vouchers']:,} {VOUCHER_EMOJI}")
 
-                checkpoint_note = "\n• **Checkpoint Bonus:** Included" if stage_rewards["drink_vouchers"] else ""
                 embed.add_field(
                     name="🎁 Story Rewards",
-                    value=f"• **First Clear:** {' '.join(reward_parts)}{checkpoint_note}",
+                    value=f"• **First Clear:** {' '.join(reward_parts)}",
                     inline=False,
                 )
 
@@ -171,9 +182,13 @@ class StoryScreenView(BaseCardRosterView):
             opp_name = (res.get("stage") or {}).get("name", f"Stage {stage}")
 
             status_line = (
-                f"Stage cleared! Advanced to **Stage {res['advanced_to']}**."
-                if won
-                else "Defeated — stage progress unchanged. Retry whenever you're ready."
+                f"All {total_stages} stages in this arc are cleared!"
+                if won and (res["advanced_to"] > total_stages)
+                else (
+                    f"Stage cleared! Advanced to Stage {res['advanced_to']}."
+                    if won
+                    else "Stage progress unchanged. Try again anytime."
+                )
             )
             rewards_line = ""
             if won and res.get("rewards"):
@@ -181,14 +196,18 @@ class StoryScreenView(BaseCardRosterView):
                 parts = [f"+{r['scout_coins']:,} {COIN_EMOJI}", f"+{r['practice_balls']:,} {BALL_EMOJI}"]
                 if r["drink_vouchers"]:
                     parts.append(f"+{r['drink_vouchers']:,} {VOUCHER_EMOJI}")
-                rewards_line = f"\n🎁 **Rewards Earned:** {' '.join(parts)}"
+                rewards_line = f"🎁 **Rewards Earned:** {' '.join(parts)}"
+
+            lines = [
+                f"🆚 **{user_name}** `{res['user_score']}` - `{res['opponent_score']}` **{opp_name}**",
+            ]
+            if rewards_line:
+                lines.append(rewards_line)
+            lines.append(status_line)
 
             embed = discord.Embed(
                 title=f"📖 Story Results - {'VICTORY' if won else 'DEFEAT'}",
-                description=(
-                    f"🆚 **{user_name}** `{res['user_score']}` - `{res['opponent_score']}` **{opp_name}**\n"
-                    f"{status_line}{rewards_line}"
-                ),
+                description="\n".join(lines),
             )
             embed.add_field(name="📜 Match Log", value=format_match_log_field_value(res["match_log"]), inline=False)
 
@@ -202,7 +221,7 @@ class StoryScreenView(BaseCardRosterView):
                 boosted_stats_map=self._render_boosted_stats,
             )
 
-        embed.color = discord.Color.blurple()
+        embed.color = discord.Color.gold() if is_checkpoint else discord.Color.blurple()
         return embed
 
     def _setup_components(self):
@@ -247,7 +266,10 @@ class StoryScreenView(BaseCardRosterView):
 
         elif self.state == "match_results":
             # Row 0: Post-Match Actions (Play Again & Back to Main Menu)
-            btn_play_again = discord.ui.Button(label="Play Again", style=discord.ButtonStyle.success, emoji="⚔️", row=0)
+            won = bool(self.latest_match_result and self.latest_match_result["won"])
+            btn_play_again = discord.ui.Button(label="Play Next" if won else "Try Again",
+                style=discord.ButtonStyle.success, emoji="⚔️", row=0)
+
             btn_back_menu = discord.ui.Button(label="Back to Main Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=0)
 
             btn_play_again.callback = self._handle_play_again
@@ -326,14 +348,14 @@ class StoryScreenView(BaseCardRosterView):
         await self.update_screen(interaction, refresh_stages=True)
 
     def _set_opponent(self):
-        stages = STORY_ARCS_BY_KEY[self.selected_arc]
+        arc_stages = STORY_ARCS_BY_KEY[self.selected_arc]
         stage = max(1, self.story_stages.get(self.selected_arc, 1))
 
-        if stage > len(stages):
+        if stage > len(arc_stages):
             self.current_stage = None
             opponent_payload = {"lineup": {}, "cards_list": []}
         else:
-            self.current_stage = stages[stage - 1]
+            self.current_stage = arc_stages[stage - 1]
             opponent_payload = build_preset_team(self.current_stage)
 
         self.current_opponent = opponent_payload

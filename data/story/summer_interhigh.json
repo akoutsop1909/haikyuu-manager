@@ -2,7 +2,8 @@
   {
     "id": "summer_interhigh_01",
     "stage": 1,
-    "name": "Karasuno",
+    "name": "Qualifier Warmup I",
+    "emoji": "🧤",
     "lineup": {
       "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
       "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
@@ -17,16 +18,145 @@
   {
     "id": "summer_interhigh_02",
     "stage": 2,
-    "name": "Date Tech",
+    "name": "Qualifier Warmup II",
+    "emoji": "🧤",
     "lineup": {
-      "setter": {"card_id": "s_moniwa_r", "level": 4, "resonance": 0},
-      "opposite": {"card_id": "op_sasaya_r", "level": 4, "resonance": 0},
-      "wing_spiker_1": {"card_id": "ws_obara_sr", "level": 3, "resonance": 0},
-      "wing_spiker_2": {"card_id": "ws_futakuchi_ssr", "level": 2, "resonance": 0},
-      "middle_blocker_1": {"card_id": "mb_kamasaki_r", "level": 4, "resonance": 0},
-      "middle_blocker_2": {"card_id": "mb_fukiage_sr", "level": 3, "resonance": 0},
-      "libero": {"card_id": "l_sakunami_sr", "level": 3, "resonance": 0},
-      "pinch_server": {"card_id": "mb_aone_ssr", "level": 2, "resonance": 0}
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_03",
+    "stage": 3,
+    "name": "Qualifier Warmup III",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_04",
+    "stage": 4,
+    "name": "Qualifier Warmup IV",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_05",
+    "stage": 5,
+    "name": "Qualifier Warmup V",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_06",
+    "stage": 6,
+    "name": "Qualifier Warmup VI",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_07",
+    "stage": 7,
+    "name": "Qualifier Warmup VII",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_08",
+    "stage": 8,
+    "name": "Qualifier Warmup VIII",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_09",
+    "stage": 9,
+    "name": "Qualifier Warmup IX",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
+    }
+  },
+  {
+    "id": "summer_interhigh_10",
+    "stage": 10,
+    "name": "Qualifier Warmup X",
+    "emoji": "🧤",
+    "lineup": {
+      "setter": {"card_id": "s_sugawara_r", "level": 3, "resonance": 0},
+      "opposite": {"card_id": "op_daichi_sr", "level": 3, "resonance": 0},
+      "wing_spiker_1": {"card_id": "ws_ennoshita_r", "level": 3, "resonance": 0},
+      "wing_spiker_2": {"card_id": "ws_kinoshita_r", "level": 3, "resonance": 0},
+      "middle_blocker_1": {"card_id": "mb_narita_r", "level": 3, "resonance": 0},
+      "middle_blocker_2": {"card_id": "mb_yamaguchi_r", "level": 3, "resonance": 0},
+      "libero": {"card_id": "l_nishinoya_ssr", "level": 1, "resonance": 0},
+      "pinch_server": {"card_id": "ws_tanaka_sr", "level": 3, "resonance": 0}
     }
   }
 ]
