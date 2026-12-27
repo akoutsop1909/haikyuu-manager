@@ -35,14 +35,14 @@ class TotcScreenView(BaseCardRosterView):
         self.lineups = lineups or {}
         self._filtered_cards_cache: list[dict] | None = None
         self._render_boosted_stats: dict | None = None
-        self._unpacked_opponent: tuple[list[dict], dict] | None = None
-        self._opponent_team_context: dict | None = None
         self.next_rotation_ts = next_rotation_ts
         self.totc_stats = totc_stats or {}
-        self._set_opponent(initial_opponent or {})
         self.state = "opponent_select"  # States: "opponent_select", "lineup_select", "match_results"
         self.latest_match_result: dict | None = None
         self._match_record_note: str = ""
+        self._unpacked_opponent: tuple[list[dict], dict] | None = None
+        self._opponent_team_context: dict | None = None
+        self._set_opponent(initial_opponent or {})
         self._setup_components()
 
     @classmethod
