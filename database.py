@@ -94,7 +94,7 @@ async def init_db_pool():
                 
                 story_summer_interhigh_stage INT DEFAULT 1,
                 story_tokyo_expedition_stage INT DEFAULT 1,
-                story_spring_prelims_stage INT DEFAULT 1,
+                story_spring_tournament_stage INT DEFAULT 1,
                 story_miyagi_training_camp_stage INT DEFAULT 1,
                 story_tokyo_nationals_stage INT DEFAULT 1
             );
@@ -727,7 +727,7 @@ async def get_story_stages(user_id: int) -> dict[str, int]:
             SELECT
                 story_summer_interhigh_stage,
                 story_tokyo_expedition_stage,
-                story_spring_prelims_stage,
+                story_spring_tournament_stage,
                 story_miyagi_training_camp_stage,
                 story_tokyo_nationals_stage
             FROM users

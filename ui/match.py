@@ -3,11 +3,11 @@ import discord
 
 from database import get_lineups, get_inventory, get_user_cards, get_or_create_opponent, consume_match_refresh, \
     redeem_voucher, apply_match_rewards
-from engine.data_loader import TEAM_CONFIG, MATCH_CONFIG, STARTING_SLOTS, ALL_SLOTS, POSITION_MAPPING, ITEM_METADATA
+from engine.data_loader import TEAM_CONFIG, MATCH_CONFIG, STARTING_SLOTS, ALL_SLOTS, ITEM_METADATA
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
 from engine.opponent_generator import unpack_opponent_team
-from ui.utils import lock_view_ui, format_lineup_court_display, format_resonance_badge, format_number, get_short_name, \
+from ui.utils import lock_view_ui, format_lineup_court_display, format_number, format_opponent_lineup_lines, \
     format_match_log_field_value, build_lineup_card_preview_embed, calculate_team_context, LineupSelectMenu, \
     CardSelectMenu, BaseCardRosterView
 
@@ -129,17 +129,8 @@ class MatchScreenView(BaseCardRosterView):
                 ),
             )
 
-            player_lines = []
-            for slot, label in POSITION_MAPPING.items():
-                p_data = lineup.get(slot)
-                if p_data:
-                    short_name = get_short_name(p_data['name'])
-                    res_badge = format_resonance_badge(p_data['resonance'])
-                    player_lines.append(
-                        f"• **[{label}]:** {short_name} *({p_data['rarity']} | Lv.{p_data['level']} | {res_badge})*"
-                    )
-
-            embed.add_field(name="🎽 Opponent Lineup", value="\n".join(player_lines), inline=False)
+            player_lines = format_opponent_lineup_lines(lineup)
+            embed.add_field(name="🎽 Opponent Lineup", value="\n".join(player_lines) or "None", inline=False)
 
             rew_cfg = DIFFICULTY_REWARDS[self.selected_difficulty]["rewards"]
             win_line = self._format_reward_line(rew_cfg["win"], prefix="• **Win:**")

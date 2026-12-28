@@ -76,7 +76,7 @@ TOTC_OPPONENTS = sorted(TOTC_OPPONENTS_BY_ID.values(), key=lambda opp: opp["week
 STORY_STAGE_COLUMNS: dict[str, str] = {
     "summer_interhigh": "story_summer_interhigh_stage",
     "tokyo_expedition": "story_tokyo_expedition_stage",
-    "spring_prelims": "story_spring_prelims_stage",
+    "spring_tournament": "story_spring_tournament_stage",
     "miyagi_training_camp": "story_miyagi_training_camp_stage",
     "tokyo_nationals": "story_tokyo_nationals_stage",
 }

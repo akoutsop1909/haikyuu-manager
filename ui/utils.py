@@ -4,7 +4,7 @@ import re
 import discord
 
 from engine.data_loader import CARDS_BY_ID, SPECIALTIES_BY_ID, BONDS_BY_ID, SYNERGIES_BY_ID, TEAM_CONFIG, ITEM_METADATA, \
-    STARTING_SLOTS
+    POSITION_MAPPING, STARTING_SLOTS
 from engine.mechanics_boosts import apply_lineup_boosts
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -256,6 +256,20 @@ def format_lineup_court_display(lineup_data: dict, user_cards: list[dict], lineu
     )
 
     return content
+
+def format_opponent_lineup_lines(lineup: dict) -> list[str]:
+    """Formats opponent slot entries into bullet lines for scouting embeds."""
+    lines = []
+    for slot, label in POSITION_MAPPING.items():
+        p_data = lineup.get(slot)
+        if p_data:
+            short_name = get_short_name(p_data["name"])
+            res_badge = format_resonance_badge(p_data["resonance"])
+            lines.append(
+                f"• **[{label}]:** {short_name} "
+                f"*({p_data['rarity']} | Lv.{p_data['level']} | {res_badge})*"
+            )
+    return lines
 
 def create_card_embed(
     card_data: dict,
