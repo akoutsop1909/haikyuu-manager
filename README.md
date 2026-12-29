@@ -12,16 +12,16 @@ A multipurpose Discord bot featuring automated Japanese-to-English Twitter/X tra
 * 🔍 **Scout**: Card pulls & duplicate handling
 * 🏋️ **Train**: Card leveling & resonance upgrades
 * 📋 **Team**: Custom lineup management
+* 📖 **Story**: Story mode system
 * ⚔️ **Match**: PvE match engine
 * 👑 **TOTC**: Top of the Court mode
 * 🚌 **Trip**: Tokyo training camp idle rewards
 
 **In Active Development:**
-* 📖 **Story**: Story mode system
+* 🎴 **Collection**: Card browser
 * 📄 **JSON Data**: Card stats and boosts, and opponent files
 
 **Planned (Not Started):**
-* 🎴 **Collection**: Card browser
 * ❓ **Help**: In-bot guides
 
 ---

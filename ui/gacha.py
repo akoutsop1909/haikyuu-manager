@@ -152,7 +152,8 @@ class UserHomeView(discord.ui.View):
 
     @discord.ui.button(label="Collection", style=discord.ButtonStyle.secondary, emoji="🎴", row=2)
     async def collection_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_message("Collection view coming soon!", ephemeral=True)
+        from ui.collection import CollectionScreenView
+        await self._navigate_to_screen(interaction, CollectionScreenView.create)
 
     @discord.ui.button(label="Help", style=discord.ButtonStyle.secondary, emoji="❓", row=2)
     async def help_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
