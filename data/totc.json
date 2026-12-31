@@ -3,7 +3,7 @@
     "id": "nekoma_week_1",
     "week_index": 1,
     "name": "Nekoma",
-    "emoji": "🐱",
+    "emoji": "🐈",
     "embed_color": "0xCC0000",
     "lineup": {
       "setter": {"card_id": "s_kenma_ssr", "level": 40, "resonance": 2},

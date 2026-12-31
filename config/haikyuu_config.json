@@ -298,6 +298,14 @@
       }
     }
   },
+  "COLLECTION": {
+    "moment_hints": {
+      "scout": null,
+      "scout_fail": null,
+      "tokyo_trip": "Own at least {min_r_sr_owned} {rarities} players to unlock.",
+      "tokyo_trip_complete": "Complete a full {max_duration_hours}h Tokyo Trip and claim rewards."
+    }
+  },
   "ADMIN_PACK": {
     "scout_coins": 10000000,
     "practice_balls": 100000000,

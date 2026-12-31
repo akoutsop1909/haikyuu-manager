@@ -25,6 +25,11 @@ from engine.data_loader import (
 pool: asyncpg.Pool | None = None
 logger = logging.getLogger(__name__)
 
+COLLECTION_UNLOCK_COLUMNS = {
+    "tokyo_trip_completed_full",
+    # add future columns here as you ALTER TABLE
+}
+
 # ==============================================================================
 # DATA MODELS
 # ==============================================================================
@@ -161,6 +166,14 @@ async def init_db_pool():
                 difficulty TEXT NOT NULL,
                 opponent_data TEXT NOT NULL, -- Stored as a JSON string
                 PRIMARY KEY (user_id, difficulty)
+            );
+        """)
+
+        # Create Collection Unlocks Table
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_collection_unlocks (
+                user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+                tokyo_trip_completed_full BOOLEAN DEFAULT FALSE
             );
         """)
 
@@ -1231,6 +1244,17 @@ async def claim_tokyo_trip(user_id: int):
             # 4. Delegate reward, milestone, and voucher calculation to game_logic
             rewards = calculate_tokyo_trip_rewards(trip_start, user_cards_for_calc)
 
+            if rewards.max_duration_ts is None:
+                await conn.execute(
+                    """
+                    INSERT INTO user_collection_unlocks (user_id, tokyo_trip_completed_full)
+                    VALUES ($1, TRUE)
+                    ON CONFLICT (user_id)
+                    DO UPDATE SET tokyo_trip_completed_full = TRUE
+                    """,
+                    user_id,
+                )
+
             # 5. Update user inventory and clear trip start timestamp
             await conn.execute(
                 """
@@ -1256,7 +1280,39 @@ async def claim_tokyo_trip(user_id: int):
             )
 
 # ==============================================================================
-# 10. ADMIN & UTILITY OPERATIONS
+# 10. COLLECTION
+# ==============================================================================
+async def get_collection_unlocks(user_id: int) -> dict[str, bool]:
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM user_collection_unlocks WHERE user_id = $1",
+            user_id,
+        )
+    if not row:
+        return {col: False for col in COLLECTION_UNLOCK_COLUMNS}
+    data = dict(row)
+    data.pop("user_id", None)
+    return {col: bool(data.get(col, False)) for col in COLLECTION_UNLOCK_COLUMNS}
+
+
+async def set_collection_unlock(user_id: int, column: str, value: bool = True):
+    if column not in COLLECTION_UNLOCK_COLUMNS:
+        raise ValueError(f"Unknown collection unlock column: {column}")
+
+    async with pool.acquire() as conn:
+        await conn.execute(
+            f"""
+            INSERT INTO user_collection_unlocks (user_id, {column})
+            VALUES ($1, $2)
+            ON CONFLICT (user_id)
+            DO UPDATE SET {column} = EXCLUDED.{column}
+            """,
+            user_id,
+            value,
+        )
+
+# ==============================================================================
+# 11. ADMIN & UTILITY OPERATIONS
 # ==============================================================================
 async def boost_admin_account(user_id: int) -> bool:
     """

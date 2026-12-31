@@ -1,7 +1,10 @@
 from collections import defaultdict
+import io
 from pathlib import Path
 import re
+
 import discord
+from PIL import Image, ImageEnhance, ImageOps
 
 from engine.data_loader import CARDS_BY_ID, SPECIALTIES_BY_ID, BONDS_BY_ID, SYNERGIES_BY_ID, TEAM_CONFIG, ITEM_METADATA, \
     POSITION_MAPPING, STARTING_SLOTS
@@ -125,11 +128,9 @@ def get_banner_file(banner_name: str, category: str = "banners") -> discord.File
         return discord.File(cached_path, filename=cached_path.name)
     return None
 
-def get_card_image_file(card_data: dict) -> discord.File | None:
-    """Gets cached card image path from disk once, then generates fresh discord.Files instantly."""
+def get_card_image_file(card_data: dict, locked: bool = False) -> discord.File | None:
     card_id = card_data.get("id")
 
-    # Cache path lookup on first request
     if card_id not in CARD_PATH_CACHE:
         school = card_data.get("school", "").lower().replace(" ", "_")
         img_filename = card_data.get("image_file")
@@ -140,9 +141,34 @@ def get_card_image_file(card_data: dict) -> discord.File | None:
             CARD_PATH_CACHE[card_id] = None
 
     cached_path = CARD_PATH_CACHE.get(card_id)
-    if cached_path:
+    if not cached_path:
+        return None
+
+    if not locked:
         return discord.File(cached_path, filename=cached_path.name)
-    return None
+
+    with Image.open(cached_path) as img:
+        ext = cached_path.suffix.lower()
+        if ext in (".jpg", ".jpeg"):
+            rgb = img.convert("RGB")
+            grey = ImageOps.grayscale(rgb).convert("RGB")
+            locked_img = ImageEnhance.Brightness(Image.blend(rgb, grey, alpha=0.75)).enhance(0.75)
+            pil_format = "JPEG"
+        elif ext == ".webp":
+            rgba = img.convert("RGBA")
+            grey = ImageOps.grayscale(rgba).convert("RGBA")
+            locked_img = ImageEnhance.Brightness(Image.blend(rgba, grey, alpha=0.75)).enhance(0.75)
+            pil_format = "WEBP"
+        else:
+            rgba = img.convert("RGBA")
+            grey = ImageOps.grayscale(rgba).convert("RGBA")
+            locked_img = ImageEnhance.Brightness(Image.blend(rgba, grey, alpha=0.75)).enhance(0.75)
+            pil_format = "PNG"
+
+        buf = io.BytesIO()
+        locked_img.save(buf, format=pil_format)
+        buf.seek(0)
+        return discord.File(buf, filename=cached_path.name)
 
 # ==============================================================================
 # 3. EMBED & COURT DISPLAY BUILDERS
