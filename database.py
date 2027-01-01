@@ -25,11 +25,6 @@ from engine.data_loader import (
 pool: asyncpg.Pool | None = None
 logger = logging.getLogger(__name__)
 
-COLLECTION_UNLOCK_COLUMNS = {
-    "tokyo_trip_completed_full",
-    # add future columns here as you ALTER TABLE
-}
-
 # ==============================================================================
 # DATA MODELS
 # ==============================================================================
@@ -88,6 +83,7 @@ async def init_db_pool():
                 total_logins INT DEFAULT 0,
 
                 tokyo_trip_start TIMESTAMPTZ,
+                tokyo_trip_completed_full BOOLEAN DEFAULT FALSE,
 
                 totc_weekly_points INT DEFAULT 0,
                 totc_weekly_best_points INT DEFAULT 0,
@@ -169,11 +165,12 @@ async def init_db_pool():
             );
         """)
 
-        # Create Collection Unlocks Table
+        # Create TOTC Moment Unlocks Table
         await conn.execute("""
-            CREATE TABLE IF NOT EXISTS user_collection_unlocks (
-                user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
-                tokyo_trip_completed_full BOOLEAN DEFAULT FALSE
+            CREATE TABLE IF NOT EXISTS user_totc_moment_unlocks (
+                user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                team_key TEXT NOT NULL,
+                PRIMARY KEY (user_id, team_key)
             );
         """)
 
@@ -1243,35 +1240,33 @@ async def claim_tokyo_trip(user_id: int):
 
             # 4. Delegate reward, milestone, and voucher calculation to game_logic
             rewards = calculate_tokyo_trip_rewards(trip_start, user_cards_for_calc)
+            completed_full = rewards.max_duration_ts is None
 
-            if rewards.max_duration_ts is None:
-                await conn.execute(
-                    """
-                    INSERT INTO user_collection_unlocks (user_id, tokyo_trip_completed_full)
-                    VALUES ($1, TRUE)
-                    ON CONFLICT (user_id)
-                    DO UPDATE SET tokyo_trip_completed_full = TRUE
-                    """,
-                    user_id,
-                )
-
-            # 5. Update user inventory and clear trip start timestamp
+            # 5. Update user inventory, clear trip start timestamp, and persist completion flag
             await conn.execute(
                 """
-                UPDATE users 
+                UPDATE users
                 SET scout_coins = scout_coins + $2,
                     practice_balls = practice_balls + $3,
                     drink_vouchers = drink_vouchers + $4,
-                    tokyo_trip_start = NULL
+                    tokyo_trip_start = NULL,
+                    tokyo_trip_completed_full = CASE
+                        WHEN $5 THEN TRUE
+                        ELSE tokyo_trip_completed_full
+                    END
                 WHERE user_id = $1
                 """,
-                user_id, rewards.scout_coins, rewards.practice_balls, rewards.drink_vouchers
+                user_id,
+                rewards.scout_coins,
+                rewards.practice_balls,
+                rewards.drink_vouchers,
+                completed_full,
             )
 
             # 6. Reset cards: take them off the trip and apply the exhaustion timer
             await conn.execute(
                 """
-                UPDATE user_cards 
+                UPDATE user_cards
                 SET is_on_trip = FALSE,
                     exhausted_until = NOW() + INTERVAL '1 hour' * $2
                 WHERE user_id = $1 AND is_on_trip = TRUE
@@ -1282,33 +1277,34 @@ async def claim_tokyo_trip(user_id: int):
 # ==============================================================================
 # 10. COLLECTION
 # ==============================================================================
-async def get_collection_unlocks(user_id: int) -> dict[str, bool]:
+async def get_tokyo_trip_unlocks(user_id: int) -> dict[str, bool]:
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT * FROM user_collection_unlocks WHERE user_id = $1",
+            "SELECT tokyo_trip_completed_full FROM users WHERE user_id = $1",
             user_id,
         )
-    if not row:
-        return {col: False for col in COLLECTION_UNLOCK_COLUMNS}
-    data = dict(row)
-    data.pop("user_id", None)
-    return {col: bool(data.get(col, False)) for col in COLLECTION_UNLOCK_COLUMNS}
+    return {"tokyo_trip_completed_full": bool(row["tokyo_trip_completed_full"])}
 
 
-async def set_collection_unlock(user_id: int, column: str, value: bool = True):
-    if column not in COLLECTION_UNLOCK_COLUMNS:
-        raise ValueError(f"Unknown collection unlock column: {column}")
+async def get_totc_moment_unlocks(user_id: int) -> set[str]:
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT team_key FROM user_totc_moment_unlocks WHERE user_id = $1",
+            user_id,
+        )
+    return {row["team_key"] for row in rows}
 
+
+async def unlock_totc_moment(user_id: int, team_key: str):
     async with pool.acquire() as conn:
         await conn.execute(
-            f"""
-            INSERT INTO user_collection_unlocks (user_id, {column})
+            """
+            INSERT INTO user_totc_moment_unlocks (user_id, team_key)
             VALUES ($1, $2)
-            ON CONFLICT (user_id)
-            DO UPDATE SET {column} = EXCLUDED.{column}
+            ON CONFLICT (user_id, team_key) DO NOTHING
             """,
             user_id,
-            value,
+            team_key,
         )
 
 # ==============================================================================

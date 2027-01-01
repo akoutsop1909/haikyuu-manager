@@ -21,38 +21,18 @@
     "match_refreshes_cap": 10
   },
   "BIRTHDAY_REWARD": {
-    "base": {
-      "scout_coins": 200,
-      "practice_balls": 2000
-    },
+    "base": { "scout_coins": 200, "practice_balls": 2000 },
     "owner_bonus_by_rarity": {
-      "R": {
-        "scout_coins": 50,
-        "practice_balls": 500
-      },
-      "SR": {
-        "scout_coins": 100,
-        "practice_balls": 1000
-      },
-      "SSR": {
-        "scout_coins": 250,
-        "practice_balls": 2500
-      }
+      "R": { "scout_coins": 50, "practice_balls": 500 },
+      "SR": { "scout_coins": 100, "practice_balls": 1000 },
+      "SSR": { "scout_coins": 250, "practice_balls": 2500 }
     }
   },
   "SCOUT": {
     "cost_per_pull": 100,
     "max_resonance": 5,
-    "overflow_vouchers_by_rarity": {
-      "R": 1,
-      "SR": 3,
-      "SSR": 10
-    },
-    "rarity_weights": {
-      "R": 70,
-      "SR": 25,
-      "SSR": 5
-    }
+    "overflow_vouchers_by_rarity": { "R": 1, "SR": 3, "SSR": 10 },
+    "rarity_weights": { "R": 70, "SR": 25, "SSR": 5 }
   },
   "TRAINING": {
     "max_level": 100,
@@ -60,26 +40,10 @@
     "drink_redeem_cost": 20,
     "base_cost": 20,
     "cost_growth_rate": 1.045,
-    "stat_boost_per_level": {
-      "R": 0.018,
-      "SR": 0.020,
-      "SSR": 0.022
-    },
-    "stat_boost_per_resonance": {
-      "R": 0.03,
-      "SR": 0.04,
-      "SSR": 0.05
-    },
-    "resonance_drink_cost_by_rarity": {
-      "R": 1,
-      "SR": 3,
-      "SSR": 5
-    },
-    "rarity_cost_multipliers": {
-      "R": 1.0,
-      "SR": 1.2,
-      "SSR": 1.5
-    }
+    "stat_boost_per_level": { "R": 0.018, "SR": 0.020, "SSR": 0.022 },
+    "stat_boost_per_resonance": { "R": 0.03, "SR": 0.04, "SSR": 0.05 },
+    "resonance_drink_cost_by_rarity": { "R": 1, "SR": 3, "SSR": 5 },
+    "rarity_cost_multipliers": { "R": 1.0, "SR": 1.2, "SSR": 1.5 }
   },
   "TEAM": {
     "max_lineups": 6,
@@ -88,11 +52,7 @@
   },
   "STORY": {
     "checkpoint_interval": 10,
-    "checkpoint_bonus": {
-      "scout_coins": 80,
-      "practice_balls": 800,
-      "drink_vouchers": 5
-    },
+    "checkpoint_bonus": { "scout_coins": 80, "practice_balls": 800, "drink_vouchers": 5 },
     "base_rewards": {
       "1-10": { "scout_coins": 20, "practice_balls": 200, "drink_vouchers": 0 },
       "11-20": { "scout_coins": 25, "practice_balls": 450, "drink_vouchers": 0 },
@@ -114,16 +74,8 @@
         "allowed_bond_sizes": [],
         "has_pinch_server": false,
         "rewards": {
-          "win": {
-            "scout_coins": 15,
-            "practice_balls": 100,
-            "voucher_scraps": 0
-          },
-          "loss": {
-            "scout_coins": 0,
-            "practice_balls": 25,
-            "voucher_scraps": 0
-          }
+          "win": { "scout_coins": 15, "practice_balls": 100, "voucher_scraps": 0 },
+          "loss": { "scout_coins": 0, "practice_balls": 25, "voucher_scraps": 0 }
         }
       },
       "Easy": {
@@ -135,16 +87,8 @@
         "allowed_bond_sizes": [2],
         "has_pinch_server": false,
         "rewards": {
-          "win": {
-            "scout_coins": 25,
-            "practice_balls": 175,
-            "voucher_scraps": 1
-          },
-          "loss": {
-            "scout_coins": 0,
-            "practice_balls": 50,
-            "voucher_scraps": 0
-          }
+          "win": { "scout_coins": 25, "practice_balls": 175, "voucher_scraps": 1 },
+          "loss": { "scout_coins": 0, "practice_balls": 50, "voucher_scraps": 0 }
         }
       },
       "Normal": {
@@ -156,16 +100,8 @@
         "allowed_bond_sizes": [2],
         "has_pinch_server": false,
         "rewards": {
-          "win": {
-            "scout_coins": 40,
-            "practice_balls": 300,
-            "voucher_scraps": 2
-          },
-          "loss": {
-            "scout_coins": 5,
-            "practice_balls": 80,
-            "voucher_scraps": 0
-          }
+          "win": { "scout_coins": 40, "practice_balls": 300, "voucher_scraps": 2 },
+          "loss": { "scout_coins": 5, "practice_balls": 80, "voucher_scraps": 0 }
         }
       },
       "Hard": {
@@ -178,16 +114,8 @@
         "mandatory_synergy_bond_size": 3,
         "has_pinch_server": true,
         "rewards": {
-          "win": {
-            "scout_coins": 60,
-            "practice_balls": 500,
-            "voucher_scraps": 4
-          },
-          "loss": {
-            "scout_coins": 10,
-            "practice_balls": 140,
-            "voucher_scraps": 0
-          }
+          "win": { "scout_coins": 60, "practice_balls": 500, "voucher_scraps": 4 },
+          "loss": { "scout_coins": 10, "practice_balls": 140, "voucher_scraps": 0 }
         }
       },
       "Nightmare": {
@@ -200,16 +128,8 @@
         "mandatory_synergy_bond_size": 3,
         "has_pinch_server": true,
         "rewards": {
-          "win": {
-            "scout_coins": 90,
-            "practice_balls": 800,
-            "voucher_scraps": 6
-          },
-          "loss": {
-            "scout_coins": 15,
-            "practice_balls": 220,
-            "voucher_scraps": 0
-          }
+          "win": { "scout_coins": 90, "practice_balls": 800, "voucher_scraps": 6 },
+          "loss": { "scout_coins": 15, "practice_balls": 220, "voucher_scraps": 0 }
         }
       }
     }
@@ -219,66 +139,33 @@
     "milestones": [
       {
         "points": 15000,
-        "rewards": {
-          "scout_coins": 50,
-          "practice_balls": 500,
-          "drink_vouchers": 0,
-          "sports_drinks": 0
-        }
+        "rewards": { "scout_coins": 50, "practice_balls": 500, "drink_vouchers": 0, "sports_drinks": 0 }
       },
       {
         "points": 50000,
-        "rewards": {
-          "scout_coins": 100,
-          "practice_balls": 1250,
-          "drink_vouchers": 0,
-          "sports_drinks": 0
-        }
+        "rewards": { "scout_coins": 100, "practice_balls": 1250, "drink_vouchers": 0, "sports_drinks": 0 }
       },
       {
         "points": 100000,
-        "rewards": {
-          "scout_coins": 150,
-          "practice_balls": 2500,
-          "drink_vouchers": 0,
-          "sports_drinks": 0
-        }
+        "rewards": { "scout_coins": 150, "practice_balls": 2500, "drink_vouchers": 0, "sports_drinks": 0 }
       },
       {
         "points": 180000,
-        "rewards": {
-          "scout_coins": 200,
-          "practice_balls": 4000,
-          "drink_vouchers": 5,
-          "sports_drinks": 0
-        }
+        "rewards": { "scout_coins": 200, "practice_balls": 4000, "drink_vouchers": 5, "sports_drinks": 0 }
       },
       {
         "points": 280000,
-        "rewards": {
-          "scout_coins": 300,
-          "practice_balls": 6500,
-          "drink_vouchers": 5,
-          "sports_drinks": 0
-        }
+        "rewards": { "scout_coins": 300, "practice_balls": 6500, "drink_vouchers": 5, "sports_drinks": 0 }
       },
       {
         "points": 450000,
-        "rewards": {
-          "scout_coins": 450,
-          "practice_balls": 10000,
-          "drink_vouchers": 0,
-          "sports_drinks": 1
-        }
+        "rewards": { "scout_coins": 450, "practice_balls": 10000, "drink_vouchers": 0, "sports_drinks": 1 }
       }
     ]
   },
   "TOKYO_TRIP": {
     "min_r_sr_owned": 17,
-    "allowed_rarities": [
-      "R",
-      "SR"
-    ],
+    "allowed_rarities": ["R", "SR"],
     "min_players": 1,
     "max_players": 5,
     "max_squads": 3,
@@ -288,23 +175,31 @@
     "exhaustion_hours": 8,
     "max_duration_bonus_vouchers": 1,
     "rewards_by_rarity": {
-      "R": {
-        "scout_coins": 30,
-        "practice_balls": 150
-      },
-      "SR": {
-        "scout_coins": 50,
-        "practice_balls": 200
-      }
+      "R": { "scout_coins": 30, "practice_balls": 150 },
+      "SR": { "scout_coins": 50, "practice_balls": 200 }
     }
   },
   "COLLECTION": {
-    "moment_hints": {
-      "scout": null,
-      "scout_fail": null,
-      "tokyo_trip": "Own at least {min_r_sr_owned} {rarities} players to unlock.",
-      "tokyo_trip_complete": "Complete a full {max_duration_hours}h Tokyo Trip and claim rewards."
-    }
+    "scout": "Unlocked when you register your account.",
+    "scout_fail": "Unlocked when you register your account.",
+    "tokyo_trip": "Own at least {min_r_sr_owned} {rarities} players to unlock.",
+    "tokyo_trip_complete": "Complete a full {max_duration_hours}h Tokyo Trip and claim rewards.",
+    "summer_interhigh": "Clear all stages in Arc 1: Summer Interhigh.",
+    "tokyo_expedition": "Clear all stages in Arc 2: Tokyo Expedition.",
+    "spring_tournament": "Clear all stages in Arc 3: Spring Tournament.",
+    "miyagi_training_camp": "Clear all stages in Arc 4: Miyagi Training Camp.",
+    "tokyo_nationals": "Clear all stages in Arc 5: Tokyo Nationals.",
+    "aoba_johsai": "Score at least {totc_max_points:,} weekly points against Aoba Johsai in Top of the Court.",
+    "date_tech": "Score at least {totc_max_points:,} weekly points against Date Tech in Top of the Court.",
+    "fukurodani": "Score at least {totc_max_points:,} weekly points against Fukurodani in Top of the Court.",
+    "inarizaki": "Score at least {totc_max_points:,} weekly points against Inarizaki in Top of the Court.",
+    "johzenji": "Score at least {totc_max_points:,} weekly points against Johzenji in Top of the Court.",
+    "karasuno": "Score at least {totc_max_points:,} weekly points against Karasuno in Top of the Court.",
+    "nekoma": "Score at least {totc_max_points:,} weekly points against Nekoma in Top of the Court.",
+    "nohebi": "Score at least {totc_max_points:,} weekly points against Nohebi in Top of the Court.",
+    "shiratorizawa": "Score at least {totc_max_points:,} weekly points against Shiratorizawa in Top of the Court.",
+    "wakutani": "Score at least {totc_max_points:,} weekly points against Wakutani in Top of the Court.",
+    "collection_all_complete": "Unlock every other moment in your collection."
   },
   "ADMIN_PACK": {
     "scout_coins": 10000000,

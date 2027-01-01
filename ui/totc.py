@@ -2,7 +2,7 @@ import asyncio
 import discord
 
 from database import get_lineups, get_user_cards, get_totc_rotation_info, get_user_totc_stats, reset_totc_periods, \
-    record_totc_match, apply_totc_milestone_rewards
+    record_totc_match, apply_totc_milestone_rewards, unlock_totc_moment
 from engine.data_loader import STARTING_SLOTS, TEAM_CONFIG, TOTC_CONFIG, ITEM_METADATA
 from engine.match_simulation import run_match_simulation
 from engine.mechanics_boosts import apply_lineup_boosts, prepare_match_matchup
@@ -277,6 +277,7 @@ class TotcScreenView(BaseCardRosterView):
         await record_totc_match(self.user_id, self.totc_stats["totc_weekly_best_points"])
         await apply_totc_milestone_rewards(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
+        await self._maybe_unlock_totc_moment()
         await self.update_screen(interaction, refresh_rotation=True)
 
     async def _handle_play_match(self, interaction: discord.Interaction):
@@ -307,6 +308,7 @@ class TotcScreenView(BaseCardRosterView):
         await record_totc_match(self.user_id, points)
         await apply_totc_milestone_rewards(self.user_id)
         self.totc_stats = await get_user_totc_stats(self.user_id)
+        await self._maybe_unlock_totc_moment()
 
         self._match_record_note = ""
         if points > prev_weekly_best:
@@ -331,6 +333,11 @@ class TotcScreenView(BaseCardRosterView):
         _, cards_list, slot_to_id = unpack_opponent_team(built_team)
         self._unpacked_opponent = (cards_list, slot_to_id)
         self._opponent_team_context = calculate_team_context(slot_to_id, cards_list)
+
+    async def _maybe_unlock_totc_moment(self):
+        if self.totc_stats["totc_weekly_points"] >= MILESTONES[-1]["points"]:
+            team_key = self.current_opponent["name"].strip().lower().replace(" ", "_")
+            await unlock_totc_moment(self.user_id, team_key)
 
     def _get_screen_payload(self) -> tuple[str | None, discord.Embed | None, list[discord.File]]:
         if self.state == "lineup_select":
